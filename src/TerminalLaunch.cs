@@ -11,10 +11,11 @@ public static class TerminalLaunch
         var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var programs = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
         var system = Environment.SystemDirectory;
-        var drive = Path.GetPathRoot(home) ?? "";
         string? Find(string executable, params string[] locations)
         {
-            var dirs = locations.Concat((Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator));
+            var path = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator);
+            if (OperatingSystem.IsWindows()) path = path.Select(x => x.Trim().Trim('"')).ToArray();
+            var dirs = locations.Concat(path);
             foreach (var dir in dirs)
             {
                 if (!Path.IsPathFullyQualified(dir) || !LocalFile.Local(dir)) continue;
@@ -49,14 +50,16 @@ public static class TerminalLaunch
             Shell.Cmd or Shell.Machine => Find("cmd.exe", system),
             Shell.WindowsPowerShell => Find("powershell.exe", Path.Combine(system, @"WindowsPowerShell\v1.0")),
             Shell.PowerShell => Find("pwsh.exe", Path.Combine(programs, @"PowerShell\7")),
-            Shell.GitBash => Find("git-bash.exe", Path.Combine(programs, "Git"), Path.Combine(local, @"Programs\Git")),
+            Shell.GitBash => Find("git-bash.exe", Path.Combine(programs, "Git"), Path.Combine(local, @"Programs\Git"))
+                ?? WindowsInstallations.Application("git-bash.exe"),
             Shell.WindowsTerminal => Find("wt.exe", Path.Combine(local, @"Microsoft\WindowsApps")),
             Shell.Wsl => Find("wsl.exe", system),
-            Shell.Cygwin => Find("mintty.exe", Path.Combine(drive, @"cygwin64\bin")),
-            Shell.Msys2 => Find("mintty.exe", Path.Combine(drive, @"msys64\usr\bin")),
+            Shell.Cygwin or Shell.Msys2 => WindowsInstallations.Bash(shell).Launcher,
             Shell.Nushell => Find("nu.exe", Path.Combine(programs, "nu"), Path.Combine(home, @".cargo\bin")),
-            Shell.VsCode => Find("Code.exe", Path.Combine(local, @"Programs\Microsoft VS Code"), Path.Combine(programs, "Microsoft VS Code")),
-            Shell.Cursor => Find("Cursor.exe", Path.Combine(local, @"Programs\cursor"), Path.Combine(programs, "cursor")),
+            Shell.VsCode => Find("Code.exe", Path.Combine(local, @"Programs\Microsoft VS Code"), Path.Combine(programs, "Microsoft VS Code"))
+                ?? WindowsInstallations.Application("Code.exe"),
+            Shell.Cursor => Find("Cursor.exe", Path.Combine(local, @"Programs\cursor"), Path.Combine(programs, "cursor"))
+                ?? WindowsInstallations.Application("Cursor.exe"),
             _ => null
         };
     }

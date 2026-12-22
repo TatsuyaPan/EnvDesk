@@ -83,7 +83,7 @@
 | Windows CMD | HKEY_CURRENT_USER\Environment，用户级变量会影响其他应用。可单独查看用户 PATH |
 | Windows 系统 | 系统注册表中的环境变量，修改影响所有用户，写入需要管理员权限，应用不会自动提权 |
 | WSL | 点击「检测 WSL 发行版」，根据当前用户的 Lxss 注册信息和 Linux 用户目录列出 .bashrc、.zshrc、.profile。通过本机 wsl.localhost 文件桥读写，可能启动发行版。无法访问时请先手动启动，再检测 |
-| MSYS2、Cygwin | 默认系统盘 msys64 或 cygwin64 下的 home/用户名，可自定义 Bash 启动文件 |
+| MSYS2、Cygwin | 检测 PATH 和各本地固定磁盘上的 `msys64`、`cygwin64`，使用对应安装目录下的 `home/用户名`。MSYS2 的 MINGW64 环境可在 MSYS2 页编辑 Bash 启动文件 |
 | Nushell | config.nu 或 env.nu，PATH 在启动时转换为列表 |
 | macOS launchctl | 读取当前 GUI 登录会话，使用 setenv / unsetenv 修改，注销后失效。只影响后续启动的应用 |
 | iTerm2 | 首次写入时创建独立的 EnvDesk 动态配置及本地启动脚本。在 iTerm2 中选择 EnvDesk 启动登录式 Zsh，原有配置不变。Zsh 自身的启动文件可能再次修改变量 |

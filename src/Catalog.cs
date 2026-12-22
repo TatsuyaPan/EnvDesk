@@ -83,11 +83,13 @@ public static class Catalog
         string zd = EnvOr("ZDOTDIR", home);
         string docs = win ? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) : config;
         var targets = new List<Target>();
-        void Add(Shell shell, string dir, params string[] files)
+        void AddFiles(Shell shell, string dir, bool detected, params string[] files)
         {
             if (!LocalFile.Local(dir)) return;
-            foreach (var file in files) targets.Add(new(shell, Path.Combine(dir, file), TerminalLaunch.Resolve(shell) != null));
+            foreach (var file in files) targets.Add(new(shell, Path.Combine(dir, file), detected));
         }
+        void Add(Shell shell, string dir, params string[] files) =>
+            AddFiles(shell, dir, TerminalLaunch.Resolve(shell) != null, files);
         var login = new[] { ".bash_profile", ".bash_login", ".profile" }.FirstOrDefault(f => File.Exists(Path.Combine(home, f))) ?? ".bash_profile";
         if (win)
         {
@@ -95,10 +97,10 @@ public static class Catalog
             targets.Add(new(Shell.Machine, @"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Session Manager\Environment"));
             Add(Shell.WindowsPowerShell, Path.Combine(docs, "WindowsPowerShell"), "profile.ps1", "Microsoft.PowerShell_profile.ps1");
             Add(Shell.GitBash, home, ".bashrc", login);
-            foreach (var (shell, folder) in new[] { (Shell.Msys2, "msys64"), (Shell.Cygwin, "cygwin64") })
+            foreach (var shell in new[] { Shell.Msys2, Shell.Cygwin })
             {
-                var root = Path.Combine(Path.GetPathRoot(home)!, folder);
-                Add(shell, Path.Combine(root, "home", Environment.UserName), ".bashrc", ".bash_profile");
+                var (root, launcher) = WindowsInstallations.Bash(shell);
+                AddFiles(shell, Path.Combine(root, "home", Environment.UserName), launcher != null, ".bashrc", ".bash_profile");
             }
             Add(Shell.WindowsTerminal, local, @"Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json");
             foreach (var f in new[] { @"Packages\Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe\LocalState\settings.json", @"Microsoft\Windows Terminal\settings.json" })

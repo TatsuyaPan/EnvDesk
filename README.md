@@ -1,10 +1,14 @@
-# EnvDesk 1.3.0
+# EnvDesk 1.3.1
 
 本地桌面环境变量管理器。环境变量管理完全在本机运行，无需账号或额外安装 .NET，读取配置时不执行终端启动脚本。更新功能默认离线，没有遥测或远程同步。只用本地文件，避免选择网络磁盘、云同步目录或指向它们的链接。
 
 [下载最新版本](https://github.com/TatsuyaPan/EnvDesk/releases/latest) · [浅色界面](docs/light.png) · [MIT 许可证](LICENSE)
 
 ![EnvDesk 深色界面，示例数据](docs/dark.png)
+
+## 1.3.1 Windows 终端检测修复
+
+修复 Git Bash、MSYS2、Cygwin、VS Code 和 Cursor 安装在非默认位置时可能漏检的问题。检测时会区分 Git、MSYS2 和 Cygwin 自带的 mintty，确保 MSYS2 和 Cygwin 的启动程序与 Bash 配置文件来自同一个安装目录。
 
 ## 1.3.0 检查与下载更新
 
@@ -175,7 +179,7 @@ tool_timeout_sec = 130
 
 ## 从源码构建
 
-在 macOS 使用 .NET 10 SDK。首次还原依赖需要 NuGet 或已有离线缓存，发布好的应用无需这些工具。运行 `dotnet restore tests` 和 `bash scripts/test.sh`，集成测试需要系统 Bash、Zsh，以及 PATH 上的 pwsh、fish 和 nu。用 `bash scripts/publish.sh` 在 dist/v1.3.0 中生成四个自包含压缩包和校验值，用 `bash scripts/smoke.sh` 在 Apple 芯片 Mac 上断网启动测试两个 macOS 包，Intel 包需要 Rosetta。
+在 macOS 使用 .NET 10 SDK。首次还原依赖需要 NuGet 或已有离线缓存，发布好的应用无需这些工具。运行 `dotnet restore tests` 和 `bash scripts/test.sh`，集成测试需要系统 Bash、Zsh，以及 PATH 上的 pwsh、fish 和 nu。用 `bash scripts/publish.sh` 在 dist/v1.3.1 中生成四个自包含压缩包和校验值，用 `bash scripts/smoke.sh` 在 Apple 芯片 Mac 上断网启动测试两个 macOS 包，Intel 包需要 Rosetta。
 
 Windows 使用 .NET 10 SDK 运行 `dotnet run --project tests`。GitHub 托管的临时 Windows 运行器还会验证随机命名的用户和系统环境变量，并在测试后删除它们。本机测试不会触发该步骤。
 

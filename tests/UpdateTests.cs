@@ -104,7 +104,7 @@ static class UpdateTests
         });
         Test("only newer stable releases and exact packages", async dir =>
         {
-            foreach (var json in new[] { Release("v1.3.0"), Release("v1.2.1"), Release(preview:true), Release(draft:true),
+            foreach (var json in new[] { Release($"v{GitHubReleases.Current}"), Release("v1.3.0"), Release("v1.2.1"), Release(preview:true), Release(draft:true),
                 Release("v1.4.0-beta"), Release(rid:"win-arm64"), Release(hash:"bad"), Release(url:"https://invalid.example/a.zip"), "{}" })
             {
                 using var u = new Updates(dir, new Fake(json), "osx-arm64");

@@ -5,8 +5,11 @@ namespace EnvDesk;
 
 public static class Program
 {
+    internal static string Backups => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EnvDesk", "Backups");
+
     [STAThread]
-    public static void Main(string[] args) =>
+    public static int Main(string[] args) =>
+        args.FirstOrDefault() == "--mcp" ? McpHost.Run(args[1..]) :
         AppBuilder.Configure<App>().UsePlatformDetect().StartWithClassicDesktopLifetime(args);
 }
 
@@ -17,7 +20,7 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var backups = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EnvDesk", "Backups");
+            var backups = Program.Backups;
             var env = Environment.GetEnvironmentVariables().Cast<System.Collections.DictionaryEntry>()
                 .ToDictionary(x => x.Key.ToString()!, x => x.Value!.ToString()!);
             var targets = Catalog.Discover().Concat(Catalog.Pins(backups)).DistinctBy(t => (t.Shell, t.Path)).ToArray();

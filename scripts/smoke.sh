@@ -7,6 +7,7 @@ for rid in osx-arm64 osx-x64; do
   ditto -xk "dist/v1.2.0/EnvDesk-1.2.0-$rid.zip" "$folder"
   app="$folder/EnvDesk.app"
   codesign --verify --deep --strict --verbose=2 "$app"
+  python3 scripts/mcp-smoke.py "$app/Contents/MacOS/EnvDesk"
   mkdir "$folder/home"
   printf "export EDITOR='nano'\n" > "$folder/home/.zshrc"
   log="$folder/startup.log"

@@ -80,6 +80,46 @@ LOG_LEVEL="debug"
 
 覆盖前自动备份现有文本文件或 Windows 用户或系统环境字符串。「使用说明」中显示本地备份路径。历史记录、备份、导出和配置文件均为明文，可能包含密钥，请妥善保存并定期清理。恢复脚本时请关闭应用，核对备份内容和时间，再用相应 .bak 替换原文件。Windows 可导入对应 JSON 合并恢复，备份之后新增的项需单独删除。Windows 会保留已有注册表项的字符串类型，新项为普通字符串。
 
+## AI 接入与 MCP 权限
+
+使用包含本功能的构建。每个客户端通过 [MCP stdio](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) 直接启动本地可执行文件，无需打开主窗口或监听端口。请在可信的个人配置里授权，**参数只写变量名，不写密钥**。下面示例允许读取和修改 `LOG_LEVEL`，允许检查 `MY_API_KEY` 并请求你在本机输入密钥。只需只读访问时去掉 `--write` 和 `--prompt` 及其后面的名称。
+
+[Codex 配置](https://developers.openai.com/codex/mcp/)示例，添加到 `~/.codex/config.toml`。
+
+```toml
+[mcp_servers.envdesk]
+command = "/Applications/EnvDesk.app/Contents/MacOS/EnvDesk"
+args = ["--mcp", "--target", "zsh", "--read", "LOG_LEVEL", "--write", "LOG_LEVEL", "--check", "MY_API_KEY", "--prompt", "MY_API_KEY"]
+tool_timeout_sec = 130
+```
+
+[支持 mcpServers 的客户端](https://modelcontextprotocol.io/docs/develop/connect-local-servers)可合并以下 JSON。Windows 请将路径换成解压后的实际位置。
+
+```json
+{
+  "mcpServers": {
+    "envdesk": {
+      "command": "C:\\Tools\\EnvDesk\\EnvDesk.exe",
+      "args": ["--mcp", "--target", "user", "--read", "LOG_LEVEL", "--write", "LOG_LEVEL", "--check", "MY_API_KEY", "--prompt", "MY_API_KEY"]
+    }
+  }
+}
+```
+
+重启连接后，可让 AI「用 EnvDesk 检查 MY_API_KEY 是否已配置，若未配置就请求我在本机输入」。确认弹窗的名称和目标属于你刚刚发起的操作。输入框初始为空，不显示旧值。取消、关闭、等待超过两分钟或输入期间客户端断开均放弃本次请求。客户端也可能更早超时。
+
+| 授权参数 | 工具 | 行为 |
+| --- | --- | --- |
+| `--read` | `env_get(name)` | 返回普通字面值，未配置时返回 `configured=false` |
+| `--check` | `env_check(name)` | 只返回是否静态配置，空值也算已配置，不验证密钥有效性 |
+| `--write` | `env_set(name, value)` | 直接新增或覆盖普通单行值，无本机确认，仅返回保存状态 |
+| `--prompt` | `env_request_secret(name)` | 只能传名称，需图形桌面。你在本机确认并保存后，AI 只收到状态 |
+
+- 每个进程只有一个 `--target`。macOS 支持 `zsh`（.zshrc）、`bash`（.bashrc）、`fish`（config.fish）。Windows 支持 `user`（当前用户注册表，可能影响多个应用）、`gitbash`（.bashrc）、`windows-powershell`（profile.ps1）。两端都支持 `pwsh`（PowerShell 7 的 profile.ps1）。目录遵循上方目标表和启动环境。请核对 ZDOTDIR、XDG_CONFIG_HOME 等设置，使用本机非链接路径。
+- 每种参数至多一次，用英文逗号分隔多个名称，如 `--read LOG_LEVEL,NODE_ENV`。不支持通配符，未授权的操作默认拒绝。修改或撤销授权后重启连接。工具不能指定文件、枚举全部变量、读取继承环境或执行命令。已识别的动态表达式只能检查存在性。保存后新开会话生效。
+- 疑似敏感名称及本连接中列入 `--prompt` 的名称不能加入普通读写列表。PATH、HOME、NODE_OPTIONS 等高风险项禁止写入。错误授权会阻止启动。对常见凭据格式还会额外拦截，但识别有遗漏。只授权确定可发给模型的普通值，在所有客户端中保持敏感项分类一致。
+- **安全边界**　EnvDesk 不记录 MCP 请求，不回显写入值。原配置、备份和历史依然可能含明文，新程序也可能继承密钥。其他客户端、终端、文件或屏幕访问权限不受本接口限制。请限制独立权限，避免让 AI 修改自己的启动配置。普通值可能被客户端记录或发送给模型，切勿在聊天或工具参数中提供秘密。
+
 ## 从源码构建
 
 在 macOS 使用 .NET 10 SDK。首次还原依赖需要 NuGet 或已有离线缓存，发布好的应用无需这些工具。运行 `dotnet restore tests` 和 `bash scripts/test.sh`，集成测试需要系统 Bash、Zsh，以及 PATH 上的 pwsh、fish 和 nu。用 `bash scripts/publish.sh` 在 dist/v1.2.0 中生成四个自包含压缩包和校验值，用 `bash scripts/smoke.sh` 在 Apple 芯片 Mac 上断网启动测试两个 macOS 包，Intel 包需要 Rosetta。

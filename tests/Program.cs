@@ -24,6 +24,9 @@ var tmp = Directory.CreateTempSubdirectory("envdesk-tests-").FullName;
 try
 {
     Directory.CreateDirectory("build");
+    McpTests.Run(tmp, Check);
+    Check("MCP stdio protocol", () => McpHostTests.Protocol(tmp));
+    Check("MCP secret window", McpHostTests.Window);
     if (OperatingSystem.IsWindows())
     {
         WindowsRunner.Run(tmp, Check, args.Contains("--hosted-registry"));

@@ -34,7 +34,8 @@ public static class Exchange
     {
         if (format == "json") return JsonSerializer.Serialize(data, new JsonSerializerOptions
         { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }) + "\n";
-        if (format != "ini") throw new InvalidDataException("请选择 .json 或 .ini 文件。");
+        if (format == "env") return Dotenv.Write(data);
+        if (format != "ini") throw new InvalidDataException("请选择 .json、.ini 或 .env 文件。");
         var result = new StringBuilder("[environment]\n");
         foreach (var (key, value) in data) result.Append(key).Append('=').Append(JsonSerializer.Serialize(value)).Append('\n');
         return result.ToString();
@@ -61,6 +62,7 @@ public static class Exchange
                     Add(p.Name, p.Value.GetString()!);
                 }
             }
+            else if (format == "env") Dotenv.Parse(data, Add);
             else if (format == "ini")
             {
                 int line = 0;
@@ -75,7 +77,7 @@ public static class Exchange
                     Add(s[..eq].Trim(), val.StartsWith('"') ? JsonSerializer.Deserialize<string>(val)! : val);
                 }
             }
-            else throw new InvalidDataException("请选择 .json 或 .ini 文件。");
+            else throw new InvalidDataException("请选择 .json、.ini 或 .env 文件。");
         }
         catch (JsonException e) { throw new InvalidDataException($"格式错误，请检查 JSON 或 INI 引号。位置：{e.BytePositionInLine}"); }
         if (result.Count == 0) throw new InvalidDataException("没有可导入的变量。");

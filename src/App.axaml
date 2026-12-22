@@ -1,10 +1,26 @@
 <Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="EnvDesk.App" RequestedThemeVariant="Light">
+  <Application.Resources><ResourceDictionary><ResourceDictionary.ThemeDictionaries>
+      <ResourceDictionary x:Key="Light">
+        <SolidColorBrush x:Key="ControlBg" Color="White"/>
+        <SolidColorBrush x:Key="Rule" Color="#DCE2EC"/>
+        <SolidColorBrush x:Key="Hover" Color="#E9F0FF"/>
+        <SolidColorBrush x:Key="HoverBorder" Color="#CAD7F7"/>
+        <SolidColorBrush x:Key="RowHover" Color="#F7FAFF"/>
+      </ResourceDictionary>
+      <ResourceDictionary x:Key="Dark">
+        <SolidColorBrush x:Key="ControlBg" Color="#223047"/>
+        <SolidColorBrush x:Key="Rule" Color="#394962"/>
+        <SolidColorBrush x:Key="Hover" Color="#30476F"/>
+        <SolidColorBrush x:Key="HoverBorder" Color="#496181"/>
+        <SolidColorBrush x:Key="RowHover" Color="#1F2E45"/>
+      </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries></ResourceDictionary></Application.Resources>
   <Application.Styles>
     <FluentTheme/>
     <Style Selector="Button">
       <Setter Property="CornerRadius" Value="8"/>
-      <Setter Property="BorderBrush" Value="#DCE2EC"/>
-      <Setter Property="Background" Value="White"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Rule}"/>
+      <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
       <Setter Property="Foreground" Value="#37465C"/>
       <Setter Property="Padding" Value="14,0"/>
       <Setter Property="Height" Value="38"/>
@@ -19,8 +35,8 @@
       <Setter Property="Padding" Value="0"/>
     </Style>
     <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#E9F0FF"/>
-      <Setter Property="BorderBrush" Value="#CAD7F7"/>
+      <Setter Property="Background" Value="{DynamicResource Hover}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource HoverBorder}"/>
     </Style>
     <Style Selector="Button.primary">
       <Setter Property="Background" Value="#325FE8"/>
@@ -40,14 +56,14 @@
     <Style Selector="TextBox">
       <Setter Property="CornerRadius" Value="8"/>
       <Setter Property="MinHeight" Value="38"/>
-      <Setter Property="BorderBrush" Value="#DCE2EC"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Rule}"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
       <Setter Property="Padding" Value="11,6"/>
       <Setter Property="FontSize" Value="14"/>
       <Setter Property="SelectionBrush" Value="#4072E8"/>
     </Style>
     <Style Selector="Border.item:pointerover">
-      <Setter Property="Background" Value="#F7FAFF"/>
+      <Setter Property="Background" Value="{DynamicResource RowHover}"/>
     </Style>
   </Application.Styles>
 </Application>

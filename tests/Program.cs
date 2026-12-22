@@ -23,6 +23,16 @@ void Rejected(Action a)
 var tmp = Directory.CreateTempSubdirectory("envdesk-tests-").FullName;
 try
 {
+    Directory.CreateDirectory("build");
+    if (OperatingSystem.IsWindows())
+    {
+        WindowsRunner.Run(tmp, Check, args.Contains("--hosted-registry"));
+        RegistryTests.Run(Check);
+        Check("desktop workflow", () => Ui.Run(tmp));
+        Check("reveal scroll", () => Ui.RevealScroll(tmp));
+        Console.WriteLine($"{count} Windows checks, {failures} failures");
+        return failures == 0 ? 0 : 1;
+    }
     var tricky = "  中文 \\a\\b ' \" `echo BAD` $(echo BAD) $PATH # ; = % 🍀 ‘; echo BAD; ‘ ";
     var sample = new Dictionary<string, string> { ["FOO"] = tricky, ["EMPTY"] = "", ["PATH"] = "C:\\bin;D:\\lib" };
     foreach (var ext in new[] { "json", "ini" }) Check("round trip " + ext, () =>
@@ -81,7 +91,7 @@ try
         });
         Check("real shell literal and removal " + shell, () =>
         {
-            var exe = shell switch { Shell.PowerShell => "pwsh", Shell.Fish => "fish-test", Shell.Bash => "/bin/bash", _ => "/bin/zsh" };
+            var exe = shell switch { Shell.PowerShell => "pwsh", Shell.Fish => File.Exists("build/tools/fish-test") ? "fish-test" : "fish", Shell.Bash => "/bin/bash", _ => "/bin/zsh" };
             var cmd = shell switch
             {
                 Shell.PowerShell => ". '" + file + "'; [Console]::Write($env:ED_VALUE+'|'+$env:ORIGINAL+'|'+$env:OLD)",
@@ -126,7 +136,9 @@ try
         Equal(2, db.Rows.Count); if (!OperatingSystem.IsWindows()) Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(file));
     });
     More.Test(tmp, Check);
+    V12.Run(tmp, Check, tricky);
     RegistryTests.Run(Check);
+    Check("reveal and hide preserve scroll position", () => Ui.RevealScroll(tmp));
     Check("desktop workflow", () => Ui.Run(tmp));
 }
 finally { Directory.Delete(tmp, true); }

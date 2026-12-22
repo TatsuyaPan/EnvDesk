@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 swiftc scripts/window.swift -o build/window-check
 for rid in osx-arm64 osx-x64; do
   folder=$(mktemp -d "$PWD/build/verify-$rid.XXXXXX")
-  ditto -xk "dist/EnvDesk-1.0.0-$rid.zip" "$folder"
+  ditto -xk "dist/v1.2.0/EnvDesk-1.2.0-$rid.zip" "$folder"
   app="$folder/EnvDesk.app"
   codesign --verify --deep --strict --verbose=2 "$app"
   mkdir "$folder/home"

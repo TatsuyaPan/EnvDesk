@@ -12,6 +12,7 @@ internal sealed class Profile(Target target)
 
     string Quote(string value)
     {
+        if (target.Shell == Shell.Nushell) return "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
         var escaped = target.Shell switch
         {
             Shell.Fish => value.Replace("\\", "\\\\").Replace("'", "\\'"),
@@ -20,8 +21,15 @@ internal sealed class Profile(Target target)
         };
         return "'" + escaped + "'";
     }
+    bool TargetPath(string key) => target.Comparer.Equals(key, "PATH");
     string Statement(string key, string? value)
     {
+        if (target.Shell == Shell.Nushell)
+        {
+            if (value == null) return $"hide-env --ignore-errors {key}";
+            var expression = TargetPath(key) ? $"({Quote(value)} | split row (char esep))" : Quote(value);
+            return $"$env.{key} = {expression}";
+        }
         if (target.PS) return value == null ? $"Remove-Item -LiteralPath Env:{key} -ErrorAction SilentlyContinue" : $"$env:{key} = {Quote(value)}";
         if (target.Shell == Shell.Fish) return value == null ? $"set -e {key}" : $"set -gx {key} {Quote(value)}";
         return value == null ? $"unset {key}" : $"export {key}={Quote(value)}";
@@ -30,12 +38,23 @@ internal sealed class Profile(Target target)
     // Match literal forms only. Unknown syntax stays visible as an unevaluated expression.
     Row? Parse(string line)
     {
-        var pattern = target.PS ? @"(?i)^\$env:(\w+)\s*=\s*(.*)$" : target.Shell == Shell.Fish ?
+        var pattern = target.Shell == Shell.Nushell ? @"^\$env\.(\w+)\s*=\s*(.*)$" : target.PS ? @"(?i)^\$env:(\w+)\s*=\s*(.*)$" : target.Shell == Shell.Fish ?
             @"^set\s+(?:-gx|-xg|-x|--global\s+--export)\s+(\w+)\s+(.*)$" : @"^export\s+(\w+)=(.*)$";
         var m = Regex.Match(line.Trim(), pattern);
         if (!m.Success) return null;
         var key = m.Groups[1].Value;
         var raw = m.Groups[2].Value.Trim();
+        if (target.Shell == Shell.Nushell)
+        {
+            const string split = " | split row (char esep))";
+            if (TargetPath(key) && raw.StartsWith('(') && raw.EndsWith(split, StringComparison.Ordinal)) raw = raw[1..^split.Length];
+            if (raw.Length >= 2 && raw[0] == '\'' && raw[^1] == '\'' && !raw[1..^1].Contains('\'')) return new(key, raw[1..^1], Origin.Profile);
+        }
+        if (target.Shell == Shell.Nushell && raw.Length >= 2 && raw[0] == '"' && raw[^1] == '"')
+        {
+            var literal = Regex.Replace(raw[1..^1], @"\\([""\\])", "$1");
+            if (Quote(literal) == raw) return new(key, literal, Origin.Profile);
+        }
         if (raw.Length >= 2 && raw[0] == '\'' && raw[^1] == '\'')
         {
             var value = raw[1..^1];
@@ -51,11 +70,17 @@ internal sealed class Profile(Target target)
 
     public void Load(Dictionary<string, Row> baseline, Dictionary<string, string?> edits)
     {
+        if (target.Shell == Shell.ITerm) ITerm.Check(target.Path);
         path = Resolve();
         snapshot = File.Exists(path) ? File.ReadAllBytes(path) : null;
         bom = snapshot == null ? target.Shell == Shell.WindowsPowerShell : snapshot.AsSpan().StartsWith(Encoding.UTF8.Preamble);
         var text = snapshot == null ? "" : Utf8.GetString(snapshot, bom ? 3 : 0, snapshot.Length - (bom ? 3 : 0));
         if (text.Contains('\0')) throw new InvalidDataException("配置文件须使用 UTF-8 编码。");
+        if (target.Shell == Shell.ITerm)
+        {
+            if (text.Length > 0 && !text.EndsWith(Exec)) throw new InvalidDataException("iTerm2 启动文件已被手动修改。");
+            if (text.Length > 0) text = text[..^Exec.Length];
+        }
         newline = target.PS && (text.Contains("\r\n") || (text.Length == 0 && OperatingSystem.IsWindows())) ? "\r\n" : "\n";
         var keep = new StringBuilder();
         bool inside = false, seen = false;
@@ -73,7 +98,7 @@ internal sealed class Profile(Target target)
                 if (row != null) baseline[row.Key] = row;
                 continue;
             }
-            var key = row?.Key ?? Regex.Match(line, @"^(?:unset |set -e |Remove-Item -LiteralPath Env:)(\w+)").Groups[1].Value;
+            var key = row?.Key ?? Regex.Match(line, @"^(?:hide-env --ignore-errors |unset |set -e |Remove-Item -LiteralPath Env:)(\w+)").Groups[1].Value;
             Rules.Validate(key, row?.Value ?? "");
             if (Statement(key, row?.Value) != line || !edits.TryAdd(key, row?.Value)) Damaged();
         }
@@ -81,9 +106,10 @@ internal sealed class Profile(Target target)
         original = keep.ToString();
     }
 
+    const string Exec = "exec /bin/zsh -l\n";
     string Resolve()
     {
-        var f = new FileInfo(target.Path);
+        var f = new FileInfo(target.Shell == Shell.ITerm ? ITerm.Launcher(target.Path) : target.Path);
         if (f.LinkTarget == null) return f.FullName;
         var dest = f.ResolveLinkTarget(true);
         if (dest == null || !dest.Exists) throw new InvalidDataException("配置文件链接失效。");
@@ -110,6 +136,7 @@ internal sealed class Profile(Target target)
             foreach (var (key, value) in edits) output.Append(Statement(key, value)).Append(newline);
             output.Append(End).Append(newline);
         }
+        if (target.Shell == Shell.ITerm) output.Append(Exec);
         var bytes = Utf8.GetBytes(output.ToString());
         if (bom || target.Shell == Shell.WindowsPowerShell) bytes = [.. Encoding.UTF8.Preamble, .. bytes];
         string? backup = null;
@@ -120,7 +147,15 @@ internal sealed class Profile(Target target)
             LocalFile.Write(backup, snapshot);
         }
         Check();
-        LocalFile.Write(path, bytes, true);
+        if (target.Shell == Shell.ITerm)
+        {
+            ITerm.Check(target.Path);
+            bool create = !File.Exists(target.Path);
+            if (create) LocalFile.Write(target.Path, ITerm.Definition(target.Path));
+            try { LocalFile.Write(path, bytes, true); }
+            catch { if (create) File.Delete(target.Path); throw; }
+        }
+        else LocalFile.Write(path, bytes, true);
         snapshot = bytes;
         return backup;
     }
@@ -128,6 +163,29 @@ internal sealed class Profile(Target target)
 
 public static class LocalFile
 {
+    public static bool Local(string path)
+    {
+        if (path.StartsWith(@"\\") || path.StartsWith("//") || path.StartsWith("/net/") || path.StartsWith("/Volumes/")) return false;
+        if (!OperatingSystem.IsWindows()) return true;
+        try { return new DriveInfo(Path.GetPathRoot(path)!).DriveType is DriveType.Fixed or DriveType.Removable or DriveType.Ram; }
+        catch { return false; }
+    }
+    public static string? Replace(string path, byte[]? before, byte[] data, string backups, string name)
+    {
+        void Verify()
+        {
+            if (File.Exists(path) != (before != null) || (before != null && !File.ReadAllBytes(path).SequenceEqual(before)))
+                throw new InvalidDataException("配置已被其他应用修改，请刷新后重试。");
+        }
+        Verify();
+        string? backup = null;
+        if (before != null)
+        {
+            backup = Path.Combine(backups, $"{name}-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.bak");
+            Write(backup, before);
+        }
+        Verify(); Write(path, data, true); return backup;
+    }
     public static void Write(string path, byte[] bytes, bool preserve = false)
     {
         var parent = Path.GetDirectoryName(Path.GetFullPath(path))!;

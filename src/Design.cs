@@ -9,7 +9,7 @@ public partial class MainWindow : Window
 {
     const string Ink = "#192740", Muted = "#697B94", Blue = "#325FE8", Line = "#E6EBF2", Dim = "#495C77", Red = "#C63748";
     static readonly FontFamily Mono = new(OperatingSystem.IsWindows() ? "Consolas" : "Menlo");
-    static IBrush Paint(string s) => Brush.Parse(s);
+
 
     static TextBlock Text(string text, double size = 14, string color = Ink, bool bold = false, bool mono = false)
     {
@@ -51,12 +51,12 @@ public partial class MainWindow : Window
         CornerRadius = new CornerRadius(radius),
         Padding = padding
     };
-    static Button Btn(Control content, Action action, string style = "", string? name = null, string? tip = null)
+    static Button Btn(Control content, Action? action, string style = "", string? name = null, string? tip = null)
     {
         var b = new Button { Content = content, Name = name, VerticalAlignment = VerticalAlignment.Center };
         if (style.Length > 0) b.Classes.Add(style);
         if (tip != null) ToolTip.SetTip(b, tip);
-        b.Click += (_, _) => action();
+        if (action != null) b.Click += (_, _) => action();
         return b;
     }
     static Button ActionButton(string label, Action act, string? icon = null, bool primary = false, string? name = null)
@@ -65,7 +65,7 @@ public partial class MainWindow : Window
         var title = Text(label, 14, fg, true);
         return Btn(icon == null ? title : H(7, Glyph(icon, fg), title), act, primary ? "primary" : "", name);
     }
-    static Button Small(string icon, string tip, Action action, string? name = null, string color = Muted)
+    static Button Small(string icon, string tip, Action? action = null, string? name = null, string color = Muted)
     {
         var b = Btn(Glyph(icon, color, 16), action, "flat", name, tip);
         b.Width = b.Height = 30; return b;
@@ -74,6 +74,12 @@ public partial class MainWindow : Window
     {
         var d = id switch
         {
+            "moon" => "M20 15A9 9 0 1 1 9 4A8 8 0 0 0 20 15Z",
+            "sun" => "M17 12 A5 5 0 1 1 7 12 A5 5 0 1 1 17 12 M12 2V4 M12 20V22 M2 12H4 M20 12H22 M5 5L6 6 M18 18L19 19 M5 19L6 18 M18 6L19 5",
+            "path" => "M3 6H10L12 8H21V20H3Z M3 11H21",
+            "compare" => "M3 8H20L16 4 M21 16H4L8 20",
+            "history" => "M3 4V10H9 M3 10A9 9 0 1 1 4 17 M12 7V12L15 14",
+            "up" => "M6 14L12 8L18 14",
             "add" => "M12 4V20 M4 12H20",
             "refresh" => "M21 4V10H15 M21 10A9 9 0 1 0 20 16",
             "copy" => "M10 9H19Q21 9 21 11V19Q21 21 19 21H11Q9 21 9 19V11Q9 9 10 9Z M5 15H4Q3 15 3 13V5Q3 3 5 3H13Q15 3 15 5V6",

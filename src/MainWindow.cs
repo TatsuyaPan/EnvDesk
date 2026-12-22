@@ -9,11 +9,11 @@ namespace EnvDesk;
 
 public partial class MainWindow
 {
-    readonly Target[] targets;
+    Target[] targets;
     readonly Dictionary<string, string> env;
     readonly string backups;
-    readonly Grid root = GridOf("*"), layout = GridOf("218,*");
-    readonly StackPanel nav = Stack(6), tabs = H(13), rows = Stack(0);
+    readonly Grid root = GridOf("*"), layout = GridOf("225,*");
+    readonly StackPanel nav = Stack(3), tabs = H(13), rows = Stack(0);
     readonly Grid heading = GridOf("*,Auto");
     readonly TextBox search = new() { Name = "search", Watermark = "搜索变量名或值", Width = 222, Height = 38 };
     readonly TextBlock total = Text("", 13, Muted);
@@ -42,34 +42,51 @@ public partial class MainWindow
         Shell.WindowsPowerShell => "PowerShell 5.1",
         Shell.PowerShell => "PowerShell 7",
         Shell.GitBash => "Git Bash",
-        Shell.Cmd => "CMD",
+        Shell.Cmd => "CMD · 用户",
+        Shell.Machine => "Windows 系统",
+        Shell.Msys2 => "MSYS2",
+        Shell.Wsl => "WSL",
+        Shell.ITerm => "iTerm2",
+        Shell.WindowsTerminal => "Windows Terminal",
+        Shell.VsCode => "VS Code",
+        Shell.Launchctl => "launchctl",
         _ => shell.ToString()
     };
     string Location => current.Path.Replace(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "~");
     public MainWindow(Target[] targets, Dictionary<string, string> env, string backups)
     {
-        this.targets = targets; this.env = env; this.backups = backups; current = targets[0];
-        Title = "EnvDesk  ·  环境变量管理"; Width = 1130; Height = 735; MinWidth = 960; MinHeight = 595;
+        this.targets = Expand(targets); this.env = env; this.backups = backups; current = targets[0];
+        Title = "EnvDesk  ·  环境变量管理"; Width = 1170; Height = 790; MinWidth = 985; MinHeight = 620;
+        InitTheme();
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Background = Paint("#F5F7FB");
         Content = root; Place(root, layout); Place(root, toast); Place(root, overlay);
         timer.Tick += (_, _) => { toast.IsVisible = false; timer.Stop(); };
         var side = GridOf("*", "Auto,Auto,*,Auto,Auto");
-        side.Background = Brushes.White;
-        Place(side, H(11, Box(Glyph("terminal", "White", 23), Blue, 11, new(7)), Text("EnvDesk", 23, Ink, true))).Margin = new(23, 30, 0, 40);
-        Place(side, Text("终端配置", 12, Muted, true), 0, 1).Margin = new(25, 0, 0, 12);
-        Place(side, nav, 0, 2).Margin = new(13, 0);
+        side.Background = Paint(Surface);
+        Place(side, H(11, Box(Glyph("terminal", "White", 23), "#325FE8", 11, new(7)), Text("EnvDesk", 22, Ink, true), themeButton)).Margin = new(20, 26, 0, 24);
+        var sub = GridOf("*,Auto");
+        Place(sub, Text("终端配置", 12, Muted, true));
+        Place(sub, Small("add", "添加本地配置文件", Custom, "custom"), 1);
+        Place(side, sub, 0, 1).Margin = new(25, 0, 17, 7);
+        Place(side, new ScrollViewer { Content = nav }, 0, 2).Margin = new(13, 0);
         var help = Btn(H(10, Glyph("help"), Text("使用说明", 14, Dim)), Help, "flat", "help");
-        Place(side, help, 0, 3).Margin = new(25, 0, 0, 12);
+        Place(side, H(27, help, Btn(H(5, Glyph("refresh", Muted, 15), Text("检测", 13, Muted)), Detect, "flat", "detect", "重新检测已安装的终端")), 0, 3).Margin = new(25, 4, 0, 8);
         var local = GridOf("*,Auto");
         Place(local, H(7, Glyph("lock", "#158264", 15), Text("仅本机运行", 13, "#158264", true)));
-        Place(local, Text("v1.0", 12, Muted), 1);
+        Place(local, Text("v1.2", 12, Muted), 1);
         Place(side, new Border { Child = local, BorderThickness = new(0, 1, 0, 0), BorderBrush = Paint(Line), Padding = new(0, 20), Margin = new(22, 0) }, 0, 4);
         Place(layout, new Border { Child = side, BorderThickness = new(0, 0, 1, 0), BorderBrush = Paint(Line) });
-        var body = GridOf("*", "Auto,Auto,*,Auto"); Place(layout, body, 1).Margin = new(30, 28, 30, 0);
+        var body = GridOf("*", "Auto,Auto,Auto,*,Auto"); Place(layout, body, 1).Margin = new(30, 28, 30, 0);
         Place(body, heading);
+        var tools = GridOf("Auto,*");
+        tools.Margin = new(0, 16, 0, 1);
+        var actions = H(8, ActionButton("编辑 PATH", Paths, "path", false, "path"), ActionButton("对比与复制", Compare, "compare", false, "compare"), ActionButton("历史记录", History, "history", false, "history"));
+        foreach (var b in actions.Children) b.Height = 34;
+        Place(tools, actions); Place(tools, scopeInfo, 1).HorizontalAlignment = HorizontalAlignment.Right;
+        Place(body, tools, 0, 1);
         var bar = GridOf("*,Auto");
-        Place(body, bar, 0, 1).Margin = new(0, 23, 0, 14);
+        Place(body, bar, 0, 2).Margin = new(0, 18, 0, 12);
         Place(bar, tabs);
         search.InnerLeftContent = new Border { Child = Glyph("search", Muted), Margin = new(11, 0, 0, 0) };
         search.TextChanged += (_, _) => Render();
@@ -81,12 +98,12 @@ public partial class MainWindow
         Place(table, new Border { Background = Paint("#F9FAFD"), Child = header, BorderThickness = new(0, 0, 0, 1), BorderBrush = Paint(Line) });
         scroller.Content = rows;
         Place(table, scroller, 0, 1);
-        Place(body, new Border { Child = table, Background = Brushes.White, BorderBrush = Paint("#DFE5EF"), BorderThickness = new(1), CornerRadius = new(12), ClipToBounds = true }, 0, 2);
+        Place(body, new Border { Child = table, Background = Paint(Surface), BorderBrush = Paint("#DFE5EF"), BorderThickness = new(1), CornerRadius = new(12), ClipToBounds = true }, 0, 3);
         var footer = GridOf("Auto,*"); footer.Height = 54;
         Place(footer, total);
         var status = H(6, Glyph("info", Muted, 15), Text("更改将在新开的终端会话中生效", 13, Muted));
         Place(footer, status, 1).HorizontalAlignment = HorizontalAlignment.Right;
-        Place(body, footer, 0, 3);
+        Place(body, footer, 0, 4);
         KeyDown += (_, e) =>
         {
             if (overlay.IsVisible) { if (e.Key == Key.Escape) CloseDialog(); return; }
@@ -100,10 +117,12 @@ public partial class MainWindow
         Load(current);
     }
 
+    readonly TextBlock scopeInfo = Text("", 12, Muted);
     void Load(Target selected)
     {
         current = selected; filter = 0; search.Text = ""; revealed.Clear(); db = null; error = null;
         try { db = new(current, env, backups); } catch (Exception e) { error = e.Message; }
+        scopeInfo.Text = ScopeText(current);
         nav.Children.Clear(); heading.Children.Clear();
         foreach (var option in targets.DistinctBy(x => x.Shell))
         {
@@ -114,26 +133,42 @@ public partial class MainWindow
                 Shell.Bash => ("$", "#118266"),
                 Shell.Fish => ("><", "#C76224"),
                 Shell.GitBash => ("$", "#DA592F"),
+                Shell.Nushell => ("nu", "#3C805F"),
+                Shell.VsCode => ("<>", "#297EC0"),
+                Shell.Cursor => ("C", "#56637A"),
+                Shell.WindowsTerminal => (">_", "#424F6C"),
+                Shell.ITerm => (">_", "#137D65"),
+                Shell.Launchctl => ("⌘", "#5C728C"),
+                Shell.Machine => ("W", "#3E71B1"),
+                Shell.Wsl => ("L", "#BD5A2C"),
+                Shell.Msys2 => ("M", "#3671A8"),
+                Shell.Cygwin => ("C", "#318775"),
                 Shell.Cmd => (">_", "#38445D"),
                 _ => (">", "#2277C9")
             };
             var glyph = Text(symbol, 15, "White", true, true); glyph.HorizontalAlignment = HorizontalAlignment.Center;
             var badge = Box(glyph, color, 7, new(0)); badge.Height = badge.Width = 27;
-            var name = Text(Label(option.Shell), 15, active ? Blue : Dim, true);
-            var button = Btn(H(12, badge, name), () => Load(option), "flat", "shell_" + option.Shell);
+            var name = Text(Label(option.Shell), 14, active ? Blue : Dim, true);
+            var navLine = GridOf("Auto,*,Auto"); navLine.Width = 171;
+            Place(navLine, badge); Place(navLine, name, 1).Margin = new(10, 0, 0, 0);
+            bool found = targets.Any(t => t.Shell == option.Shell && t.Detected);
+            Place(navLine, Text(found ? "●" : "○", 10, found ? "#158264" : Muted), 2);
+            var button = Btn(navLine, () => Load(option), "flat", "shell_" + option.Shell, found ? "已检测到程序或配置文件" : "未检测到，可预先配置");
             button.HorizontalAlignment = HorizontalAlignment.Stretch; button.HorizontalContentAlignment = HorizontalAlignment.Left;
-            button.Height = 49; button.Padding = new(12, 0);
+            button.Height = 43; button.Padding = new(12, 0);
             if (active) button.Background = Paint("#EAF0FF");
             nav.Children.Add(button);
         }
-        var title = Text(Label(current.Shell) + " 环境变量", 25, Ink, true); title.Name = "title";
-        var path = Text(Location.Length > 34 ? "…/" + System.IO.Path.GetFileName(Location) : Location, 13, Muted); path.MaxWidth = 235;
+        if (OperatingSystem.IsWindows() && !targets.Any(t => t.Shell == Shell.Wsl))
+            nav.Children.Add(ActionButton("检测 WSL 发行版", ScanWsl, "search", false, "wsl"));
+        var title = Text(Label(current.Shell) + " 环境变量", 23, Ink, true); title.Name = "title";
+        var path = Text(current.Section.Length > 0 ? current.Section : current.Shell == Shell.WindowsTerminal ? "默认配置" : Location.Length > 34 ? "…/" + System.IO.Path.GetFileName(Location) : Location, 13, Muted); path.MaxWidth = 235;
         var opts = targets.Where(x => x.Shell == current.Shell).ToArray();
         var pathLine = H(6, Glyph("file", Muted, 15), path);
-        if (opts.Length > 1) pathLine.Children.Add(Glyph("down", Muted, 15));
+        if (opts.Length > 1 || current.Custom || current.Script || current.Shell == Shell.WindowsTerminal) pathLine.Children.Add(Glyph("down", Muted, 15));
         var fileButton = Btn(pathLine, () =>
         {
-            if (opts.Length > 1) ChooseProfile(opts); else Help();
+            if (opts.Length > 1 || current.Custom || current.Script || current.Shell == Shell.WindowsTerminal) ChooseProfile(opts); else Help();
         }, "flat", "profile", current.Path); fileButton.Height = 23;
         var refresh = Small("refresh", "重新读取配置文件", () => Load(current), "refresh"); refresh.Height = 24;
         Place(heading, Stack(6, title, H(6, fileButton, refresh)));
@@ -180,18 +215,30 @@ public partial class MainWindow
         Place(grid, name);
         var val = GridOf("*,Auto"); val.Margin = new(0, 0, 17, 0);
         bool sensitive = Rules.Secret(key), masked = sensitive && !revealed.Contains(key);
-        var value = Text(masked ? "••••••••••••" : item.Origin == Origin.Removed ? "已停止导出" : item.Value.Length == 0 ? "(空值)" : item.Value, 13, Dim, false, true);
+        const string mask = "••••••••••••";
+        string display = item.Origin == Origin.Removed ? "已停止导出" : item.Value.Length == 0 ? "(空值)" : item.Value;
+        var value = Text(masked ? mask : display, 13, Dim, false, true);
         value.Name = "val_" + key;
-        if (!masked && !sensitive) ToolTip.SetTip(value, Note(item.Value));
+        if (!sensitive) ToolTip.SetTip(value, Note(item.Value));
         Place(val, value); Place(grid, val, 1);
         if (sensitive && item.Origin != Origin.Removed)
-            Place(val, Small("eye", masked ? "显示" : "隐藏", () => { if (!revealed.Add(key)) revealed.Remove(key); Render(); }, "reveal_" + key), 1);
+        {
+            var eye = Small("eye", masked ? "显示" : "隐藏", name: "reveal_" + key);
+            eye.Click += (_, _) =>
+            {
+                bool visible = revealed.Add(key);
+                if (!visible) revealed.Remove(key);
+                value.Text = visible ? display : mask;
+                ToolTip.SetTip(eye, visible ? "隐藏" : "显示");
+            };
+            Place(val, eye, 1);
+        }
         var (label, color, bg) = item.Origin switch
         {
             Origin.Inherited => ("继承", "#61738C", "#F0F3F8"),
             Origin.Profile when item.Expression => ("表达式", "#AC6214", "#FFF2D9"),
             Origin.Profile => ("配置文件", "#196E63", "#E3F6F0"),
-            Origin.Managed => (current.Registry ? "用户" : "已管理", Blue, "#ECF1FF"),
+            Origin.Managed => (current.Shell == Shell.Machine ? "系统" : current.Registry ? "用户" : "已管理", Blue, "#ECF1FF"),
             _ => ("已停用", Red, "#FDEDF1")
         };
         var pill = Box(Text(label, 12, color, true), bg, 6, new(9, 4)); pill.HorizontalAlignment = HorizontalAlignment.Left; pill.VerticalAlignment = VerticalAlignment.Center;

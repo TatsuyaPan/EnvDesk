@@ -49,6 +49,121 @@ static class Ui
         finally { w.Close(); }
     }
 
+    sealed class TransferWindow(Target[] targets, string tmp) : MainWindow(targets, new() { ["LANG"] = "zh_CN" }, Path.Combine(tmp, "transfer-data"))
+    {
+        protected override Task<string?> PickImportPath() => Task.FromResult<string?>(Path.Combine(tmp, "input.json"));
+        protected override Task<string?> PickExportPath(string ext) => Task.FromResult<string?>(Path.Combine(tmp, "selected." + ext));
+    }
+
+    public static void ExportSelection(string tmp)
+    {
+        var target = new Target(Shell.Zsh, Path.Combine(tmp, "export.zsh"));
+        File.WriteAllText(target.Path, "export ALPHA=one\nexport BETA=two\nexport GAMMA=three\nexport API_TOKEN=private\nexport DYNAMIC=$HOME/bin\n");
+        var other = new Target(Shell.Bash, Path.Combine(tmp, "destination.sh"));
+        var w = new TransferWindow([target, other], tmp);
+        w.Show();
+        try
+        {
+            T Get<T>(string name) where T : Control
+            {
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs(); w.UpdateLayout();
+                return w.GetVisualDescendants().OfType<T>().SingleOrDefault(x => x.Name == name && x.IsEffectivelyVisible)
+                    ?? throw new Exception("missing " + name);
+            }
+            void Click(string name) => Get<Button>(name).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            void Preview(string name)
+            {
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs(); w.UpdateLayout();
+                using var b = new RenderTargetBitmap(new PixelSize((int)w.Bounds.Width, (int)w.Bounds.Height));
+                b.Render(w); b.Save(Path.Combine("build", name + ".png"));
+            }
+            w.Width = w.MinWidth; w.Height = w.MinHeight;
+            Click("export");
+            Preview("export");
+            if (Get<TextBlock>("exportCount").Text != "已选 3 项") throw new Exception("unsafe defaults");
+            Click("exportClear");
+            if (Get<Button>("confirm").IsEnabled) throw new Exception("empty export allowed");
+            Get<CheckBox>("export_ALPHA").IsChecked = true;
+            Get<TextBox>("exportSearch").Text = "gam";
+            Click("exportAll");
+            Get<TextBox>("exportSearch").Text = "";
+            Get<CheckBox>("exportInherited").IsChecked = true;
+            Get<CheckBox>("exportSecrets").IsChecked = true;
+            if (Get<CheckBox>("export_LANG").IsChecked != false || Get<CheckBox>("export_API_TOKEN").IsChecked != false)
+                throw new Exception("newly visible rows must require selection");
+            Get<CheckBox>("export_API_TOKEN").IsChecked = true;
+            Get<CheckBox>("exportSecrets").IsChecked = false;
+            if (Get<TextBlock>("exportCount").Text != "已选 2 项") throw new Exception("incorrect selection after filtering");
+            void CheckFile(string ext)
+            {
+                Click("confirm");
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var data = Exchange.Read(File.ReadAllText(Path.Combine(tmp, "selected." + ext)), ext, false);
+                if (data.Count != 2 || data["ALPHA"] != "one" || data["GAMMA"] != "three")
+                    throw new Exception("export contained the wrong variables");
+            }
+            CheckFile("json");
+            Click("groups");
+            Get<TextBox>("groupName").Text = "开发环境";
+            Get<CheckBox>("group_ALPHA").IsChecked = true;
+            Get<CheckBox>("group_GAMMA").IsChecked = true;
+            Get<CheckBox>("group_API_TOKEN").IsChecked = true;
+            Preview("groups");
+            Click("confirm");
+            var groupPath = Path.Combine(tmp, "transfer-data", "variable-groups.json");
+            if (File.ReadAllText(groupPath).Contains("private")) throw new Exception("secret value persisted in group");
+            foreach (var (format, ext) in new[] { (1, "ini"), (2, "env") })
+            {
+                Click("export");
+                Get<ComboBox>("exportGroup").SelectedIndex = 1;
+                if (Get<TextBlock>("exportCount").Text != "已选 2 项") throw new Exception("group selection failed");
+                Get<ComboBox>("exportFormat").SelectedIndex = format;
+                CheckFile(ext);
+            }
+            Click("shell_Bash");
+            Click("groups");
+            Get<ComboBox>("groupPicker").SelectedIndex = 1;
+            if (Get<CheckBox>("group_ALPHA").IsChecked != true) throw new Exception("lost absent member");
+            Get<TextBox>("groupName").Text = "开发服务";
+            Click("confirm");
+            File.WriteAllText(Path.Combine(tmp, "input.json"), """{"ALPHA":"imported","BETA":"ignore","GAMMA":"also imported"}""");
+            Click("import");
+            Get<ComboBox>("importGroup").SelectedIndex = 1;
+            Preview("groupimport");
+            Click("confirm");
+            var imported = new Workspace(other, new(), tmp);
+            if (imported.Rows.Count != 2 || imported.Rows["ALPHA"].Value != "imported" || imported.Rows["GAMMA"].Value != "also imported")
+                throw new Exception("group import failed");
+            Click("import");
+            Get<ComboBox>("importGroup").SelectedIndex = 1;
+            Get<CheckBox>("importSkip").IsChecked = true;
+            if (Get<Button>("confirm").IsEnabled) throw new Exception("skip existing allowed empty import");
+            Click("closeDialog");
+            Click("shell_Zsh");
+            Click("compare");
+            Get<ComboBox>("compareGroup").SelectedIndex = 1;
+            Preview("groupcopy");
+            if (Get<CheckBox>("select_ALPHA").IsChecked != true) throw new Exception("group copy selection failed");
+            if (Get<CheckBox>("select_API_TOKEN").IsChecked != false) throw new Exception("secret selected automatically");
+            Click("confirm");
+            var copied = new Workspace(other, new(), tmp);
+            if (copied.Rows.Count != 2 || copied.Rows["ALPHA"].Value != "one" || copied.Rows["GAMMA"].Value != "three")
+                throw new Exception("group copy failed");
+            Click("groups");
+            Get<ComboBox>("groupPicker").SelectedIndex = 1;
+            Click("deleteGroup"); Click("confirm");
+            Click("export");
+            if (Get<ComboBox>("exportGroup").ItemCount != 1 || Get<TextBlock>("exportCount").Text != "已选 3 项")
+                throw new Exception("deleting group changed variables or failed to remove group");
+            Click("closeDialog");
+            File.WriteAllText(groupPath, "{");
+            Click("export");
+            if (Get<ComboBox>("exportGroup").IsEnabled || Get<TextBlock>("exportCount").Text != "已选 3 项")
+                throw new Exception("damaged groups blocked normal export");
+        }
+        finally { w.Close(); }
+    }
+
     public static void Run(string tmp)
     {
         var file = Path.Combine(tmp, ".zshrc");

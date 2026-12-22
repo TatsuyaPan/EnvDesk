@@ -81,7 +81,11 @@ public partial class MainWindow
         if (!Ready()) return;
         var options = targets.Where(t => t != current).ToArray();
         if (options.Length == 0) { Alert("请先添加另一个配置。"); return; }
+        var group = GroupFilter("compareGroup");
         var picker = new ComboBox { ItemsSource = options.Select(TargetTitle).ToArray(), HorizontalAlignment = HorizontalAlignment.Stretch, Name = "destination" };
+        var filters = GridOf("3*,2*");
+        Place(filters, picker).Margin = new(0, 0, 12, 0);
+        Place(filters, group.View, 1);
         var list = Stack(5);
         var info = Note("");
         var keys = new HashSet<string>();
@@ -97,12 +101,16 @@ public partial class MainWindow
             {
                 target = new Workspace(destination, env, backups);
                 var changes = db!.Compare(target);
+                var members = group.Keys(current.Comparer);
+                if (members != null) changes.RemoveAll(d => !members.Contains(d.Key));
                 info.Text = $"共 {changes.Count} 项差异。勾选后将从左向右复制并覆盖同名值。" + ScopeHint(destination);
                 foreach (var d in changes)
                 {
                     var g = GridOf("30,160,*,*");
                     var select = new CheckBox { Name = "select_" + d.Key, MinWidth = 25, IsEnabled = d.Left != null && !d.Left.Expression };
                     select.IsCheckedChanged += (_, _) => { if (select.IsChecked == true) keys.Add(d.Key); else keys.Remove(d.Key); };
+                    if (members != null && select.IsEnabled && !Rules.Secret(d.Key) && d.Left?.Origin != Origin.Inherited)
+                        select.IsChecked = true;
                     Place(g, select); var name = Text(d.Key, 13, Ink, true, true); ToolTip.SetTip(name, d.Key); Place(g, name, 1).Margin = new(0, 0, 8, 0);
                     void Cell(Row? r, int col)
                     {
@@ -117,10 +125,11 @@ public partial class MainWindow
             catch (Exception e) { info.Text = e.Message; target = null; }
         }
         picker.SelectionChanged += (_, _) => Draw();
+        group.View.SelectionChanged += (_, _) => Draw();
         int initial = Array.FindIndex(options, t => t.Shell != current.Shell && !t.Native);
         picker.SelectedIndex = Math.Max(0, initial);
-        var fields = Stack(12, Note("从 " + TargetTitle(current) + " 复制到"), picker, info, header,
-            new ScrollViewer { Content = list, MaxHeight = 270 }, Note("仅复制选中的字面值。敏感值始终遮罩，复制后会以明文写入。"));
+        var fields = Stack(12, Note("从 " + TargetTitle(current) + " 复制到"), filters, info, header,
+            new ScrollViewer { Content = list, MaxHeight = 270 }, Note("按组复制时需手动勾选继承和敏感变量。敏感值会以明文写入。"));
         Dialog("对比与复制", fields, "复制选中项", () =>
         {
             if (target == null) throw new InvalidDataException("请先选择可用的目标。");

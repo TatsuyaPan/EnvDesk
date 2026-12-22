@@ -22,7 +22,7 @@ public partial class MainWindow
     {
         overlay.Child = null; overlay.IsVisible = false; layout.IsEnabled = true;
     }
-    void Dialog(string title, Control fields, string ok, Action? action = null, bool danger = false, double width = 510)
+    Button Dialog(string title, Control fields, string ok, Action? action = null, bool danger = false, double width = 510)
     {
         var top = GridOf("*,Auto");
         Place(top, Text(title, 20, Ink, true));
@@ -42,6 +42,7 @@ public partial class MainWindow
         card.VerticalAlignment = VerticalAlignment.Center; card.HorizontalAlignment = HorizontalAlignment.Center;
         overlay.Child = card; overlay.IsVisible = true; layout.IsEnabled = false;
         submit.Focus();
+        return submit;
     }
     void Alert(string message) => Dialog("无法完成操作", Note(message, Ink), "知道了");
     void Done(string message)
@@ -119,62 +120,106 @@ public partial class MainWindow
         if (!LocalFile.Local(path)) throw new InvalidDataException("不支持网络路径。");
         return path;
     }
+    protected virtual async Task<string?> PickImportPath()
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new() { Title = "从本机导入变量", FileTypeFilter = [new("JSON / INI / .env") { Patterns = ["*.json", "*.ini", "*.env", ".env", ".env.*"] }, FilePickerFileTypes.All] });
+        if (files.Count == 0) return null;
+        using var file = files[0];
+        return LocalPath(file);
+    }
+
     async Task ImportFile()
     {
         try
         {
-            var files = await StorageProvider.OpenFilePickerAsync(new() { Title = "从本机导入变量", FileTypeFilter = [new("JSON / INI / .env") { Patterns = ["*.json", "*.ini", "*.env", ".env", ".env.*"] }, FilePickerFileTypes.All] });
-            if (files.Count == 0) return;
-            using var file = files[0];
-            string path = LocalPath(file);
+            var path = await PickImportPath();
+            if (path == null) return;
             if (new FileInfo(path).Length > 4 * 1024 * 1024) throw new InvalidDataException("请选择 4 MB 以内的文件。");
-            var items = Exchange.Read(File.ReadAllText(path, new UTF8Encoding(false, true)), file.Name.StartsWith(".env", StringComparison.OrdinalIgnoreCase) ? "env" : Path.GetExtension(path).TrimStart('.').ToLowerInvariant(), current.Comparer == StringComparer.OrdinalIgnoreCase);
-            int existing = items.Keys.Count(db!.Rows.ContainsKey);
-            var summary = Stack(7);
-            foreach (var k in items.Keys)
+            var file = Path.GetFileName(path);
+            var items = Exchange.Read(File.ReadAllText(path, new UTF8Encoding(false, true)), file.StartsWith(".env", StringComparison.OrdinalIgnoreCase) ? "env" : Path.GetExtension(path).TrimStart('.').ToLowerInvariant(), current.Comparer == StringComparer.OrdinalIgnoreCase);
+            var group = GroupFilter("importGroup");
+            var skip = new CheckBox { Content = "跳过已有变量", Name = "importSkip" };
+            var choices = new KeyChecklist("import", current.Comparer, Math.Clamp(Bounds.Height - 505, 125, 270));
+            var summary = Text("", 13, Dim);
+            var bar = GridOf("*,Auto");
+            Place(bar, group.View).Margin = new(0, 0, 18, 0);
+            Place(bar, skip, 1);
+            var fields = Stack(10, Note($"{file} → {Label(current.Shell)}。请仅导入可信文件。" + ScopeHint(current)), bar, choices.View, summary);
+            bool Exists(string key) => db!.Rows.ContainsKey(key);
+            var submit = Dialog("确认导入", fields, "导入", () =>
             {
-                var replace = db.Rows.ContainsKey(k);
-                summary.Children.Add(Text((replace ? "覆盖    " : "新增    ") + k, 13, replace ? "#AB600B" : Dim, false, true));
-            }
-            var skip = new CheckBox { Content = "跳过已有变量" };
-            var fields = Stack(10, Note($"{file.Name} → {Label(current.Shell)}\n新增 {items.Count - existing} 项，覆盖 {existing} 项。请仅导入可信文件。" + ScopeHint(current)),
-                Box(new ScrollViewer { Content = summary, MaxHeight = 185 }, "#F5F7FB", 9, new(13)), skip);
-            Dialog("确认导入", fields, "导入", () =>
-            {
-                var chosen = items.Where(x => skip.IsChecked != true || !db.Rows.ContainsKey(x.Key)).ToDictionary();
-                if (chosen.Count > 0) db.Import(chosen);
+                var chosen = items.Where(x => choices.Selected.Contains(x.Key) && (skip.IsChecked != true || !Exists(x.Key))).ToDictionary();
+                if (chosen.Count == 0) throw new InvalidDataException("请选择要导入的变量。");
+                db!.Import(chosen);
                 Done($"已导入 {chosen.Count} 项");
-            });
+            }, width: 600);
+            choices.Changed = () =>
+            {
+                int total = choices.Selected.Count, existing = choices.Selected.Count(Exists);
+                summary.Text = $"新增 {total - existing} 项，覆盖 {existing} 项";
+                submit.IsEnabled = total > 0;
+            };
+            void Refresh(bool reset)
+            {
+                var keys = group.Keys(current.Comparer);
+                var rows = items.Keys.Where(k => (keys == null || keys.Contains(k)) && (skip.IsChecked != true || !Exists(k))).ToArray();
+                choices.Reset(rows.Select(k => (k, Exists(k) ? "覆盖" : "新增")), reset ? rows : choices.Selected, clearSearch: reset);
+            }
+            group.View.SelectionChanged += (_, _) => Refresh(true);
+            skip.IsCheckedChanged += (_, _) => Refresh(false);
+            Refresh(true);
         }
         catch (Exception e) { Alert(e.Message); }
     }
+
     void Export()
     {
-        var format = new ComboBox { ItemsSource = new[] { "JSON", "INI", ".env" }, SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
-        var include = new CheckBox { Content = "同时导出继承的变量" };
-        var secrets = new CheckBox { Content = "包含敏感变量（明文）" };
-        var count = Text("", 14, Blue, true);
-        void Update() => count.Text = $"将导出 {Exchange.Select(db!.Rows.Values, include.IsChecked == true, secrets.IsChecked == true).Count} 项";
-        secrets.IsCheckedChanged += (_, _) => Update();
-        include.IsCheckedChanged += (_, _) => Update();
-        Update();
-        var fields = Stack(10, Note("导出可移植的单行变量。跳过停用项、表达式及不符合命名规则的项。"), format, include, secrets, count,
-            Note("文件以明文保存在本机。敏感名称识别可能有遗漏，请妥善保管。"));
-        Dialog("导出变量", fields, "选择位置", () =>
+        var group = GroupFilter("exportGroup");
+        var format = new ComboBox { Name = "exportFormat", ItemsSource = new[] { "JSON", "INI", ".env" }, SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var include = new CheckBox { Name = "exportInherited", Content = "显示继承变量" };
+        var secrets = new CheckBox { Name = "exportSecrets", Content = "显示敏感变量" };
+        var choices = new KeyChecklist("export", current.Comparer, Math.Clamp(Bounds.Height - 505, 125, 270));
+        var bar = GridOf("*,140");
+        Place(bar, group.View).Margin = new(0, 0, 12, 0);
+        Place(bar, format, 1);
+        var status = Text("", 13, Muted);
+        var fields = Stack(10, bar, H(18, include, secrets, status), choices.View,
+            Note("仅导出勾选的单行变量，跳过表达式和停用项。文件为明文，请妥善保管。"));
+        var submit = Dialog("导出变量", fields, "选择位置", () =>
         {
-            var items = Exchange.Select(db!.Rows.Values, include.IsChecked == true, secrets.IsChecked == true);
-            if (items.Count == 0) throw new InvalidDataException("没有符合条件的变量。");
-            _ = SaveExport(items.ToDictionary(x => x.Key, x => x.Value), format.SelectedIndex switch { 0 => "json", 1 => "ini", _ => "env" });
-        });
+            var items = Exchange.Select(db!.Rows.Values, include.IsChecked == true, secrets.IsChecked == true)
+                .Where(r => choices.Selected.Contains(r.Key)).ToDictionary(r => r.Key, r => r.Value);
+            if (items.Count == 0) throw new InvalidDataException("请选择要导出的变量。");
+            _ = SaveExport(items, format.SelectedIndex switch { 0 => "json", 1 => "ini", _ => "env" });
+        }, width: 600);
+        choices.Changed = () => submit.IsEnabled = choices.Selected.Count > 0;
+        void Refresh(bool reset)
+        {
+            var keys = group.Keys(current.Comparer);
+            var rows = Exchange.Select(db!.Rows.Values, include.IsChecked == true, secrets.IsChecked == true)
+                .Where(r => keys == null || keys.Contains(r.Key)).OrderBy(r => r.Key, StringComparer.OrdinalIgnoreCase).ToArray();
+            status.Text = keys == null ? "" : $"组内可选 {rows.Length} / {keys.Count} 项";
+            var defaults = rows.Where(r => r.Origin != Origin.Inherited && !Rules.Secret(r.Key)).Select(r => r.Key);
+            choices.Reset(rows.Select(r => (r.Key, SourceLabel(r))), reset ? defaults : choices.Selected, clearSearch: reset);
+        }
+        group.View.SelectionChanged += (_, _) => Refresh(true);
+        include.IsCheckedChanged += (_, _) => Refresh(false);
+        secrets.IsCheckedChanged += (_, _) => Refresh(false);
+        Refresh(true);
+    }
+
+    protected virtual async Task<string?> PickExportPath(string ext)
+    {
+        using var file = await StorageProvider.SaveFilePickerAsync(new() { Title = "导出到本机", SuggestedFileName = $"EnvDesk-{current.Shell}.{ext}", DefaultExtension = ext, FileTypeChoices = [TypeFor(ext)] });
+        return file == null ? null : LocalPath(file);
     }
     async Task SaveExport(Dictionary<string, string> items, string ext)
     {
         await Task.Yield();
         try
         {
-            using var file = await StorageProvider.SaveFilePickerAsync(new() { Title = "导出到本机", SuggestedFileName = $"EnvDesk-{current.Shell}.{ext}", DefaultExtension = ext, FileTypeChoices = [TypeFor(ext)] });
-            if (file == null) return;
-            var path = LocalPath(file);
+            var path = await PickExportPath(ext);
+            if (path == null) return;
             if (!path.EndsWith("." + ext, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException($"请使用 .{ext} 扩展名。");
             LocalFile.Write(path, Encoding.UTF8.GetBytes(Exchange.Write(items, ext)));
             Notify($"已导出 {items.Count} 项");

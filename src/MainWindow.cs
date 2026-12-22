@@ -81,7 +81,10 @@ public partial class MainWindow
         Place(body, heading);
         var tools = GridOf("Auto,*");
         tools.Margin = new(0, 16, 0, 1);
-        var actions = H(8, ActionButton("编辑 PATH", Paths, "path", false, "path"), ActionButton("对比与复制", Compare, "compare", false, "compare"), ActionButton("历史记录", History, "history", false, "history"));
+        var actions = H(8, ActionButton("编辑 PATH", Paths, "path", false, "path"),
+            ActionButton("对比与复制", Compare, "compare", false, "compare"),
+            ActionButton("历史记录", History, "history", false, "history"),
+            ActionButton("变量组", ManageGroups, "groups", false, "groups"));
         foreach (var b in actions.Children) b.Height = 34;
         Place(tools, actions); Place(tools, scopeInfo, 1).HorizontalAlignment = HorizontalAlignment.Right;
         Place(body, tools, 0, 1);
@@ -172,7 +175,7 @@ public partial class MainWindow
         }, "flat", "profile", current.Path); fileButton.Height = 23;
         var refresh = Small("refresh", "重新读取配置文件", () => Load(current), "refresh"); refresh.Height = 24;
         Place(heading, Stack(6, title, H(6, fileButton, refresh)));
-        var buttons = H(10, ActionButton("导入", () => _ = ImportFile(), "import"), ActionButton("导出", Export, "export", false, "export"),
+        var buttons = H(10, ActionButton("导入", () => _ = ImportFile(), "import", false, "import"), ActionButton("导出", Export, "export", false, "export"),
             ActionButton("新增变量", () => Edit(null), "add", true, "add"));
         buttons.IsEnabled = db != null;
         Place(heading, buttons, 1);

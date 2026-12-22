@@ -74,6 +74,7 @@ public partial class MainWindow : Window
     {
         var d = id switch
         {
+            "groups" => "M3 4H12L21 13L13 21L3 11Z M9 8A1 1 0 1 1 7 8A1 1 0 1 1 9 8",
             "moon" => "M20 15A9 9 0 1 1 9 4A8 8 0 0 0 20 15Z",
             "sun" => "M17 12 A5 5 0 1 1 7 12 A5 5 0 1 1 17 12 M12 2V4 M12 20V22 M2 12H4 M20 12H22 M5 5L6 6 M18 18L19 19 M5 19L6 18 M18 6L19 5",
             "path" => "M3 6H10L12 8H21V20H3Z M3 11H21",

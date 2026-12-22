@@ -3,7 +3,7 @@ from zipfile import ZipFile
 import struct
 
 for name, arch in [('win-x64',0x8664), ('win-arm64',0xaa64), ('osx-x64',0x01000007), ('osx-arm64',0x0100000c)]:
-    with ZipFile(Path('dist/v1.2.1') / f'EnvDesk-1.2.1-{name}.zip') as z:
+    with ZipFile(Path('dist/v1.3.0') / f'EnvDesk-1.3.0-{name}.zip') as z:
         assert z.testzip() is None
         assert z.read('README.md') == Path('README.md').read_bytes()
         assert z.read('LICENSE') == Path('LICENSE').read_bytes()

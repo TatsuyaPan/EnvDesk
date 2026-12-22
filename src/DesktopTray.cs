@@ -11,6 +11,7 @@ internal sealed class DesktopTray : IDisposable
     readonly Action shutdown;
     readonly IActivatableLifetime? activation;
     readonly TrayIcon icon;
+    readonly NativeMenuItem updateItem;
     bool exiting;
     internal NativeMenu Menu { get; }
 
@@ -19,9 +20,11 @@ internal sealed class DesktopTray : IDisposable
         this.window = window;
         this.shutdown = shutdown;
         var open = new Command(Show);
+        updateItem = new NativeMenuItem("应用更新") { Command = new Command(() => { Show(); window.ShowUpdates(); }) };
         Menu = new NativeMenu
         {
             new NativeMenuItem("打开 EnvDesk") { Command = open },
+            updateItem,
             new NativeMenuItemSeparator(),
             new NativeMenuItem("退出") { Command = new Command(Quit) }
         };
@@ -35,6 +38,15 @@ internal sealed class DesktopTray : IDisposable
         if (activation != null) activation.Activated += Activated;
         window.Closing += Closing;
         window.ExitRequested += Quit;
+        window.UpdateSession.Changed += UpdateLabel;
+        UpdateLabel();
+    }
+
+    void UpdateLabel()
+    {
+        var item = window.UpdateSession.Available;
+        updateItem.Header = item == null ? "应用更新" : $"发现新版本 v{item.Version}";
+        icon.ToolTipText = item == null ? "EnvDesk" : $"EnvDesk · 可更新至 v{item.Version}";
     }
 
     void Activated(object? sender, ActivatedEventArgs args)
@@ -68,6 +80,7 @@ internal sealed class DesktopTray : IDisposable
     {
         window.Closing -= Closing;
         window.ExitRequested -= Quit;
+        window.UpdateSession.Changed -= UpdateLabel;
         if (activation != null) activation.Activated -= Activated;
         icon.Dispose();
     }

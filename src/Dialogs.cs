@@ -23,7 +23,7 @@ public partial class MainWindow
         concealEditor = null;
         overlay.Child = null; overlay.IsVisible = false; layout.IsEnabled = true;
     }
-    Button Dialog(string title, Control fields, string ok, Action? action = null, bool danger = false, double width = 510)
+    Button Dialog(string title, Control fields, string ok, Action? action = null, bool danger = false, double width = 510, Control? tools = null)
     {
         concealEditor = null;
         var top = GridOf("*,Auto");
@@ -36,9 +36,10 @@ public partial class MainWindow
         {
             try { action?.Invoke(); CloseDialog(); }
             catch (Exception e) { warning.Text = e.Message; warning.IsVisible = true; }
-        }, null, true, "confirm");
+        }, null, tools == null, "confirm");
         if (danger) submit.Classes.Add("danger");
         bottom.Children.Add(submit);
+        if (tools != null) bottom.Children.Add(tools);
         var scroll = new ScrollViewer { Content = Stack(18, top, fields, warning, bottom), MaxHeight = Math.Max(380, Bounds.Height - 110) };
         var card = Box(scroll, Surface, 16, new(27, 23, 27, 26)); card.Width = width;
         card.VerticalAlignment = VerticalAlignment.Center; card.HorizontalAlignment = HorizontalAlignment.Center;
@@ -112,6 +113,8 @@ public partial class MainWindow
             Note(OperatingSystem.IsWindows()
                 ? "关闭窗口后仍在后台运行。单击任务栏右下角的 EnvDesk 托盘图标可恢复窗口。要停止运行，请右键图标选择「退出」，或点击主窗口右下角的「退出」。"
                 : "关闭窗口后仍在后台运行。点击程序坞图标或在菜单栏选择「打开 EnvDesk」可恢复窗口。要停止运行，请点击菜单栏图标或主窗口右下角的「退出」。"),
+            Text("应用更新", 14, Ink, true),
+            Note("默认完全离线。从侧栏或托盘的「应用更新」选择手动或每日检查。只在确认后下载，校验通过后请手动安装。MCP 不检查更新。"),
             Text("变量从哪里来", 14, Ink, true),
             Note("「继承」是启动 EnvDesk 时的环境快照，切换终端时共享。从目标终端直接运行应用可带入该会话的变量。"),
             Note("配置文件采用静态读取。表达式显示原文，条件、引用及其他脚本不会执行。打开新终端后由 Shell 实际加载。"),

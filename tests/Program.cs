@@ -24,10 +24,12 @@ var tmp = Directory.CreateTempSubdirectory("envdesk-tests-").FullName;
 try
 {
     Directory.CreateDirectory("build");
+    UpdateTests.Run(tmp, Check);
     McpTests.Run(tmp, Check);
     Check("MCP stdio protocol", () => McpHostTests.Protocol(tmp));
     Check("MCP secret window", McpHostTests.Window);
     Check("tray close, reopen, privacy and explicit exit", () => Ui.Tray(tmp));
+    Check("desktop update preferences, check, download and badge", () => Ui.UpdateWorkflow(tmp));
     Check("export selected variables", () => Ui.ExportSelection(tmp));
     if (OperatingSystem.IsWindows())
     {

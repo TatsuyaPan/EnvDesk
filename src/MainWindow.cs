@@ -65,7 +65,11 @@ public partial class MainWindow
     };
     string Location => current.Path.Replace(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "~");
     public MainWindow(Target[] targets, Dictionary<string, string> env, string backups)
+        : this(targets, env, backups, new Updates(backups)) { }
+
+    internal MainWindow(Target[] targets, Dictionary<string, string> env, string backups, Updates session)
     {
+        UpdateSession = session;
         this.targets = Expand(targets); this.env = env; this.backups = backups; current = targets[0];
         Title = "EnvDesk  ·  环境变量管理"; Width = 1170; Height = 790; MinWidth = 985; MinHeight = 620;
         InitTheme(); InitVisibility();
@@ -83,10 +87,7 @@ public partial class MainWindow
         Place(side, new ScrollViewer { Content = nav }, 0, 2).Margin = new(13, 0);
         var help = Btn(H(10, Glyph("help"), Text("使用说明", 14, Dim)), Help, "flat", "help");
         Place(side, Stack(2, showAll, H(27, help, Btn(H(5, Glyph("refresh", Muted, 15), Text("检测", 13, Muted)), Detect, "flat", "detect", "重新检测已安装的终端"))), 0, 3).Margin = new(25, 4, 0, 8);
-        var local = GridOf("*,Auto");
-        Place(local, H(7, Glyph("lock", "#158264", 15), Text("仅本机运行", 13, "#158264", true)));
-        Place(local, Text("v1.2.1", 12, Muted), 1);
-        Place(side, new Border { Child = local, BorderThickness = new(0, 1, 0, 0), BorderBrush = Paint(Line), Padding = new(0, 20), Margin = new(22, 0) }, 0, 4);
+        Place(side, UpdateFooter(), 0, 4);
         Place(layout, new Border { Child = side, BorderThickness = new(0, 0, 1, 0), BorderBrush = Paint(Line) });
         var body = GridOf("*", "Auto,Auto,Auto,*,Auto"); Place(layout, body, 1).Margin = new(30, 28, 30, 0);
         Place(body, heading);

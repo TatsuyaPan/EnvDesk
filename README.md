@@ -1,10 +1,26 @@
-# EnvDesk 1.2.1
+# EnvDesk 1.3.0
 
-本地桌面环境变量管理器。应用不需要账号、网络、后台服务或额外安装 .NET，读取配置时不执行终端启动脚本。没有自动更新、遥测或远程同步功能。只用本地文件，避免选择网络磁盘、云同步目录或指向它们的链接。
+本地桌面环境变量管理器。环境变量管理完全在本机运行，无需账号或额外安装 .NET，读取配置时不执行终端启动脚本。更新功能默认离线，没有遥测或远程同步。只用本地文件，避免选择网络磁盘、云同步目录或指向它们的链接。
 
 [下载最新版本](https://github.com/TatsuyaPan/EnvDesk/releases/latest) · [浅色界面](docs/light.png) · [MIT 许可证](LICENSE)
 
 ![EnvDesk 深色界面，示例数据](docs/dark.png)
+
+## 1.3.0 检查与下载更新
+
+打开主窗口左下角或托盘菜单的「应用更新」。模式选择立即生效，保存在本机。
+
+| 更新模式 | 何时联网 |
+| --- | --- |
+| 完全离线（默认） | 不发送更新请求。切回此模式会取消当前检查或下载。 |
+| 手动检查 | 仅在点击「检查更新」或确认下载后联网。 |
+| 每天自动检查 | 应用运行期间（含托盘常驻）每 24 小时检查一次。启用或重启时，若从未检查或距上次尝试已满 24 小时，会立即检查。仍可手动重试。 |
+
+发现新版时，侧栏和托盘菜单会显示版本号。打开「应用更新」查看更新说明、适用于本机的 ZIP 文件名和大小。点击「下载更新包」选择本机文件夹。下载可取消，关闭更新面板后仍可重新打开查看进度。程序会核对文件大小和 GitHub 提供的 SHA-256，校验通过才保存 ZIP，不覆盖同名文件。**不会自动安装、解压或重启。** 请先保存编辑，退出 EnvDesk，停止使用该程序的 MCP 连接，再手动更换应用。
+
+仅检查 [EnvDesk 最新正式版](https://github.com/TatsuyaPan/EnvDesk/releases/latest)，跳过预发布版和旧版。检查请求访问 `api.github.com`，下载访问 `github.com` 及其附件域名 `release-assets.githubusercontent.com`、`objects.githubusercontent.com`，遵循系统网络代理设置。GitHub 可见常规网络请求信息，如出口 IP。更新模块不发送环境变量、配置、备份或设备标识。独立 MCP 进程不检查更新。
+
+使用 v1.2.1 或更早版本时，请先从发布页手动下载带有此功能的版本。
 
 ## 1.2.1 更新
 
@@ -159,7 +175,7 @@ tool_timeout_sec = 130
 
 ## 从源码构建
 
-在 macOS 使用 .NET 10 SDK。首次还原依赖需要 NuGet 或已有离线缓存，发布好的应用无需这些工具。运行 `dotnet restore tests` 和 `bash scripts/test.sh`，集成测试需要系统 Bash、Zsh，以及 PATH 上的 pwsh、fish 和 nu。用 `bash scripts/publish.sh` 在 dist/v1.2.1 中生成四个自包含压缩包和校验值，用 `bash scripts/smoke.sh` 在 Apple 芯片 Mac 上断网启动测试两个 macOS 包，Intel 包需要 Rosetta。
+在 macOS 使用 .NET 10 SDK。首次还原依赖需要 NuGet 或已有离线缓存，发布好的应用无需这些工具。运行 `dotnet restore tests` 和 `bash scripts/test.sh`，集成测试需要系统 Bash、Zsh，以及 PATH 上的 pwsh、fish 和 nu。用 `bash scripts/publish.sh` 在 dist/v1.3.0 中生成四个自包含压缩包和校验值，用 `bash scripts/smoke.sh` 在 Apple 芯片 Mac 上断网启动测试两个 macOS 包，Intel 包需要 Rosetta。
 
 Windows 使用 .NET 10 SDK 运行 `dotnet run --project tests`。GitHub 托管的临时 Windows 运行器还会验证随机命名的用户和系统环境变量，并在测试后删除它们。本机测试不会触发该步骤。
 

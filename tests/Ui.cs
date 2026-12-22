@@ -39,12 +39,17 @@ static class Ui
             Get<TextBox>("value").Text = "draft";
             Click("revealEdit");
             if (Get<TextBox>("value").PasswordChar != 0) throw new Exception("edit not revealed");
+            Menu("应用更新");
+            if (Get<TextBox>("value").Text != "draft") throw new Exception("tray discarded edit");
             w.Close();
             if (w.IsVisible || closed || quits != 0) throw new Exception("closing must only hide");
             Menu("打开 EnvDesk");
             var input = Get<TextBox>("value");
             if (!w.IsVisible || input.Text != "draft" || input.PasswordChar == 0 ||
                 Get<TextBlock>("val_TEST_TOKEN").Text == "hidden-value") throw new Exception("draft or privacy lost");
+            Click("closeDialog");
+            Menu("应用更新");
+            if (Get<ComboBox>("updateMode").SelectedIndex != 0) throw new Exception("tray bypassed offline mode");
             Click("closeDialog");
             w.WindowState = WindowState.Minimized;
             Menu("打开 EnvDesk");
@@ -54,6 +59,67 @@ static class Ui
             else Menu("退出");
             if (quits != 1 || !closed) throw new Exception("explicit exit did not close the window");
         }
+    }
+
+    sealed class UpdateWindow(string dir, Updates session) : MainWindow(
+        [new Target(Shell.Zsh, Path.Combine(dir, ".zshrc"))], new(), Path.Combine(dir, "preferences"), session)
+    {
+        protected override Task<string?> PickUpdateFolder() => Task.FromResult<string?>(dir);
+    }
+
+    public static void UpdateWorkflow(string tmp)
+    {
+        var dir = Path.Combine(tmp, "updates-ui");
+        Directory.CreateDirectory(dir);
+        var http = new UpdateTests.Fake(UpdateTests.Release());
+        var session = new Updates(dir, http, "osx-arm64");
+        var w = new UpdateWindow(dir, session);
+        using var tray = new DesktopTray(w, w.Close);
+        w.Show();
+        T Get<T>(string name) where T : Control
+        {
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            w.UpdateLayout();
+            return w.GetVisualDescendants().OfType<T>().Single(x => x.Name == name);
+        }
+        void Click(string name) => Get<Button>(name).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        void Ready()
+        {
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            while (session.Busy && timer.ElapsedMilliseconds < 4000)
+            {
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Thread.Sleep(5);
+            }
+            if (session.Busy) throw new Exception("timed out");
+        }
+        try
+        {
+            Click("updates");
+            if (Get<Button>("checkUpdate").IsEnabled || http.Requests.Count != 0) throw new Exception("offline UI");
+            Get<ComboBox>("updateMode").SelectedIndex = 1;
+            if (!Get<Button>("checkUpdate").IsEnabled || http.Requests.Count != 0) throw new Exception("manual UI");
+            Click("checkUpdate");
+            Ready();
+            if (!Get<Button>("downloadUpdate").IsEffectivelyVisible || !Get<TextBlock>("updateLabel").Text!.Contains("1.4.0"))
+                throw new Exception("new version missing");
+            if (!tray.Menu.Items.OfType<NativeMenuItem>().Any(m => m.Header?.Contains("1.4.0") == true))
+                throw new Exception("tray has no update indicator");
+            using var b = new RenderTargetBitmap(new PixelSize((int)w.Bounds.Width, (int)w.Bounds.Height));
+            b.Render(w); b.Save("build/update.png");
+            Click("downloadUpdate");
+            Ready();
+            if (Directory.GetFiles(dir, "*.zip").Length != 1 || !Get<TextBlock>("updateStatus").Text!.Contains("校验通过"))
+                throw new Exception("download missing");
+            Get<ComboBox>("updateMode").SelectedIndex = 0;
+            if (Get<Button>("downloadUpdate").IsEffectivelyVisible ||
+                tray.Menu.Items.OfType<NativeMenuItem>().Any(m => m.Header?.Contains("1.4.0") == true))
+                throw new Exception("stale download");
+            Click("closeDialog");
+            Click("updates");
+            if (Get<ComboBox>("updateMode").SelectedIndex != 0) throw new Exception("offline not restored");
+        }
+        finally { tray.Menu.Items.OfType<NativeMenuItem>().Single(i => i.Header == "退出").Command!.Execute(null); }
     }
 
     public static void RevealScroll(string tmp)

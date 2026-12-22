@@ -22,7 +22,7 @@ jobs:
         run: dotnet run --project tests -c Release -- --hosted-registry
       - name: Build Windows x64
         run: dotnet publish src -r win-x64 -c Release --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o build/runner
-      - name: Verify desktop startup
+      - name: Verify desktop startup and close to tray
         shell: pwsh
         run: |
           $app = Start-Process -FilePath .\build\runner\EnvDesk.exe -PassThru
@@ -31,9 +31,21 @@ jobs:
               Start-Sleep -Seconds 1
               $app.Refresh()
               if ($app.HasExited) { throw "Process exited before creating a window" }
-              if ($app.MainWindowHandle -ne 0) { Write-Output "Window ready"; return }
+              if ($app.MainWindowHandle -ne 0) { break }
             }
-            throw "Window timeout"
+            if ($app.MainWindowHandle -eq 0) { throw "Window timeout" }
+            if (!$app.CloseMainWindow()) { throw "Cannot send WM_CLOSE" }
+            for ($i=0; $i -lt 20; $i++) {
+              Start-Sleep -Milliseconds 250
+              $app.Refresh()
+              if ($app.HasExited) { throw "Closing the window terminated EnvDesk" }
+              if ($app.MainWindowHandle -eq 0) {
+                if ($app.WaitForExit(1000)) { throw "EnvDesk did not stay in the tray" }
+                Write-Output "Window hidden and process still running"
+                return
+              }
+            }
+            throw "Window did not hide"
           } finally {
             if (!$app.HasExited) { Stop-Process -Id $app.Id }
           }

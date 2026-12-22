@@ -29,7 +29,14 @@ public partial class App : Application
             if (requested == "pwsh") requested = "PowerShell";
             if (Enum.TryParse<Shell>(requested, true, out var shell))
                 targets = targets.OrderByDescending(x => x.Shell == shell).ToArray();
-            desktop.MainWindow = new MainWindow(targets, env, backups);
+            var window = new MainWindow(targets, env, backups);
+            desktop.MainWindow = window;
+            if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS())
+            {
+                var tray = new DesktopTray(window, () => desktop.Shutdown());
+                desktop.Exit += (_, _) => tray.Dispose();
+            }
+            else window.ExitRequested += () => desktop.Shutdown();
         }
         base.OnFrameworkInitializationCompleted();
     }

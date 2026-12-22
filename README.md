@@ -1,10 +1,14 @@
-# EnvDesk 1.2.0
+# EnvDesk 1.2.1
 
 本地桌面环境变量管理器。应用不需要账号、网络、后台服务或额外安装 .NET，读取配置时不执行终端启动脚本。没有自动更新、遥测或远程同步功能。只用本地文件，避免选择网络磁盘、云同步目录或指向它们的链接。
 
 [下载最新版本](https://github.com/TatsuyaPan/EnvDesk/releases/latest) · [浅色界面](docs/light.png) · [MIT 许可证](LICENSE)
 
 ![EnvDesk 深色界面，示例数据](docs/dark.png)
+
+## 1.2.1 更新
+
+关闭主窗口后默认在后台运行。可从 Windows 系统托盘或 macOS 菜单栏恢复窗口，也可以从菜单或主窗口右下角退出。详见[关闭窗口与退出](#关闭窗口与退出)。
 
 ## 1.2 新功能
 
@@ -23,6 +27,14 @@
 - Windows 10/11 选 win-x64 或 win-arm64。解压至本地目录，运行 EnvDesk.exe。程序未做商业代码签名。请确认来源和校验值。
 - 打开后从左侧选择 Shell。可直接管理终端应用的独立配置，也可管理其中运行的 Shell。应用不会探测其他运行中进程的环境。
 - 要查看某个已有会话实际导出的变量，请在该终端直接启动程序。macOS 示例为 `/Applications/EnvDesk.app/Contents/MacOS/EnvDesk zsh`，Windows 示例为 `.\EnvDesk.exe PowerShell`。也可以传入 bash、fish、pwsh、WindowsPowerShell、cmd 或 GitBash。传入的名称仅决定启动时选中的页面。
+
+## 关闭窗口与退出
+
+点击主窗口的关闭按钮会隐藏窗口，EnvDesk 继续在本机运行。未保存的编辑会保留在内存中，已展开的敏感变量会重新遮罩。
+
+- **Windows** 在任务栏右下角找到 EnvDesk 图标，图标可能收在「显示隐藏的图标」里。单击图标可恢复窗口，右键菜单提供「打开 EnvDesk」和「退出」。
+- **macOS** 点击顶部菜单栏的 EnvDesk 图标，选择「打开 EnvDesk」或「退出」。也可以点击程序坞图标恢复窗口。
+- **完全退出** 请先保存修改，再点击主窗口右下角或托盘菜单里的「退出」。独立启动的 MCP 进程仍由各自的客户端管理。
 
 ## 支持清单与快捷启动
 
@@ -147,7 +159,7 @@ tool_timeout_sec = 130
 
 ## 从源码构建
 
-在 macOS 使用 .NET 10 SDK。首次还原依赖需要 NuGet 或已有离线缓存，发布好的应用无需这些工具。运行 `dotnet restore tests` 和 `bash scripts/test.sh`，集成测试需要系统 Bash、Zsh，以及 PATH 上的 pwsh、fish 和 nu。用 `bash scripts/publish.sh` 在 dist/v1.2.0 中生成四个自包含压缩包和校验值，用 `bash scripts/smoke.sh` 在 Apple 芯片 Mac 上断网启动测试两个 macOS 包，Intel 包需要 Rosetta。
+在 macOS 使用 .NET 10 SDK。首次还原依赖需要 NuGet 或已有离线缓存，发布好的应用无需这些工具。运行 `dotnet restore tests` 和 `bash scripts/test.sh`，集成测试需要系统 Bash、Zsh，以及 PATH 上的 pwsh、fish 和 nu。用 `bash scripts/publish.sh` 在 dist/v1.2.1 中生成四个自包含压缩包和校验值，用 `bash scripts/smoke.sh` 在 Apple 芯片 Mac 上断网启动测试两个 macOS 包，Intel 包需要 Rosetta。
 
 Windows 使用 .NET 10 SDK 运行 `dotnet run --project tests`。GitHub 托管的临时 Windows 运行器还会验证随机命名的用户和系统环境变量，并在测试后删除它们。本机测试不会触发该步骤。
 

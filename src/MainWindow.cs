@@ -9,6 +9,17 @@ namespace EnvDesk;
 
 public partial class MainWindow
 {
+    internal event Action? ExitRequested;
+    Action? concealEditor;
+    internal void HideToTray()
+    {
+        Hide();
+        concealEditor?.Invoke();
+        if (revealed.Count == 0) return;
+        revealed.Clear();
+        Render();
+    }
+
     Target[] targets;
     readonly Dictionary<string, string> env;
     readonly string backups;
@@ -74,7 +85,7 @@ public partial class MainWindow
         Place(side, Stack(2, showAll, H(27, help, Btn(H(5, Glyph("refresh", Muted, 15), Text("检测", 13, Muted)), Detect, "flat", "detect", "重新检测已安装的终端"))), 0, 3).Margin = new(25, 4, 0, 8);
         var local = GridOf("*,Auto");
         Place(local, H(7, Glyph("lock", "#158264", 15), Text("仅本机运行", 13, "#158264", true)));
-        Place(local, Text("v1.2", 12, Muted), 1);
+        Place(local, Text("v1.2.1", 12, Muted), 1);
         Place(side, new Border { Child = local, BorderThickness = new(0, 1, 0, 0), BorderBrush = Paint(Line), Padding = new(0, 20), Margin = new(22, 0) }, 0, 4);
         Place(layout, new Border { Child = side, BorderThickness = new(0, 0, 1, 0), BorderBrush = Paint(Line) });
         var body = GridOf("*", "Auto,Auto,Auto,*,Auto"); Place(layout, body, 1).Margin = new(30, 28, 30, 0);
@@ -102,11 +113,14 @@ public partial class MainWindow
         scroller.Content = rows;
         Place(table, scroller, 0, 1);
         Place(body, new Border { Child = table, Background = Paint(Surface), BorderBrush = Paint("#DFE5EF"), BorderThickness = new(1), CornerRadius = new(12), ClipToBounds = true }, 0, 3);
-        var footer = GridOf("Auto,*"); footer.Height = 54;
+        var footer = GridOf("Auto,*,Auto"); footer.Height = 54;
         Place(footer, total);
         var status = H(6, Glyph("info", Muted, 15), Text("更改将在新开的终端会话中生效", 13, Muted));
         Place(footer, status, 1).HorizontalAlignment = HorizontalAlignment.Right;
         Place(body, footer, 0, 4);
+        var exit = Btn(H(5, Glyph("power", Muted, 15), Text("退出", 13, Muted)),
+            () => ExitRequested?.Invoke(), "flat", "exit", "退出 EnvDesk，停止后台运行");
+        Place(footer, exit, 2).Margin = new(22, 0, 0, 0);
         KeyDown += (_, e) =>
         {
             if (overlay.IsVisible) { if (e.Key == Key.Escape) CloseDialog(); return; }

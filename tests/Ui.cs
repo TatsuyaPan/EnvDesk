@@ -13,6 +13,49 @@ static class Ui
         AppBuilder.Configure<App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).SetupWithoutStarting();
     }
 
+    public static void Tray(string tmp)
+    {
+        foreach (bool fromMenu in new[] { true, false })
+        {
+            var w = new MainWindow([new Target(Shell.Zsh, Path.Combine(tmp, "tray.zsh"))],
+                new() { ["TEST_TOKEN"] = "hidden-value" }, tmp);
+            int quits = 0;
+            bool closed = false;
+            w.Closed += (_, _) => closed = true;
+            using var tray = new DesktopTray(w, () => { quits++; w.Close(); });
+            w.Show();
+            T Get<T>(string name) where T : Control
+            {
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                w.UpdateLayout();
+                return w.GetVisualDescendants().OfType<T>().Single(x => x.Name == name);
+            }
+            void Click(string name) => Get<Button>(name).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            void Menu(string header) => tray.Menu.Items.OfType<NativeMenuItem>().Single(i => i.Header == header).Command!.Execute(null);
+            Click("reveal_TEST_TOKEN");
+            if (Get<TextBlock>("val_TEST_TOKEN").Text != "hidden-value") throw new Exception("not revealed");
+            Click("add");
+            Get<TextBox>("key").Text = "DRAFT_TOKEN";
+            Get<TextBox>("value").Text = "draft";
+            Click("revealEdit");
+            if (Get<TextBox>("value").PasswordChar != 0) throw new Exception("edit not revealed");
+            w.Close();
+            if (w.IsVisible || closed || quits != 0) throw new Exception("closing must only hide");
+            Menu("打开 EnvDesk");
+            var input = Get<TextBox>("value");
+            if (!w.IsVisible || input.Text != "draft" || input.PasswordChar == 0 ||
+                Get<TextBlock>("val_TEST_TOKEN").Text == "hidden-value") throw new Exception("draft or privacy lost");
+            Click("closeDialog");
+            w.WindowState = WindowState.Minimized;
+            Menu("打开 EnvDesk");
+            if (w.WindowState == WindowState.Minimized) throw new Exception("window remains minimized");
+            w.Close();
+            if (!fromMenu) { Menu("打开 EnvDesk"); Click("exit"); }
+            else Menu("退出");
+            if (quits != 1 || !closed) throw new Exception("explicit exit did not close the window");
+        }
+    }
+
     public static void RevealScroll(string tmp)
     {
         var env = Enumerable.Range(0, 40).ToDictionary(i => $"TOKEN_{i:D2}", i => $"value-{i}");

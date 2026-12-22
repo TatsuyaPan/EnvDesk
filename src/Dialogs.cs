@@ -20,10 +20,12 @@ public partial class MainWindow
     }
     void CloseDialog()
     {
+        concealEditor = null;
         overlay.Child = null; overlay.IsVisible = false; layout.IsEnabled = true;
     }
     Button Dialog(string title, Control fields, string ok, Action? action = null, bool danger = false, double width = 510)
     {
+        concealEditor = null;
         var top = GridOf("*,Auto");
         Place(top, Text(title, 20, Ink, true));
         Place(top, Small("close", "关闭", CloseDialog, "closeDialog"), 1);
@@ -58,7 +60,7 @@ public partial class MainWindow
         void Mask() => value.PasswordChar = Rules.Secret(key.Text ?? "") && !visible ? '●' : '\0';
         Mask();
         key.TextChanged += (_, _) => Mask();
-        value.InnerRightContent = Small("eye", "显示或隐藏敏感值", () => { visible = !visible; Mask(); });
+        value.InnerRightContent = Small("eye", "显示或隐藏敏感值", () => { visible = !visible; Mask(); }, "revealEdit");
         var fields = Stack(15, Note(Label(current.Shell) + "  ·  " + Location), Stack(7, Text("变量名", 14, Ink, true), key),
             Stack(7, Text("变量值", 14, Ink, true), value));
         var hint = row?.Expression == true ? "原配置包含表达式。保存会按输入的原文覆盖，不执行变量展开。" :
@@ -69,6 +71,7 @@ public partial class MainWindow
             db!.Put(key.Text ?? "", value.Text ?? "", row?.Key);
             Done("已保存，重新打开终端后生效");
         });
+        concealEditor = () => { visible = false; Mask(); };
         if (row == null) key.Focus(); else value.Focus();
     }
     void Remove(Row row, bool reset)
@@ -105,6 +108,10 @@ public partial class MainWindow
     void Help()
     {
         var info = Stack(11, Text("当前写入位置", 14, Ink, true), Note(current.Path), Note(ScopeHint(current)), Supported(),
+            Text("关闭窗口与退出", 14, Ink, true),
+            Note(OperatingSystem.IsWindows()
+                ? "关闭窗口后仍在后台运行。单击任务栏右下角的 EnvDesk 托盘图标可恢复窗口。要停止运行，请右键图标选择「退出」，或点击主窗口右下角的「退出」。"
+                : "关闭窗口后仍在后台运行。点击程序坞图标或在菜单栏选择「打开 EnvDesk」可恢复窗口。要停止运行，请点击菜单栏图标或主窗口右下角的「退出」。"),
             Text("变量从哪里来", 14, Ink, true),
             Note("「继承」是启动 EnvDesk 时的环境快照，切换终端时共享。从目标终端直接运行应用可带入该会话的变量。"),
             Note("配置文件采用静态读取。表达式显示原文，条件、引用及其他脚本不会执行。打开新终端后由 Shell 实际加载。"),

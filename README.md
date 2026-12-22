@@ -1,6 +1,6 @@
 # EnvDesk 1.2.0
 
-本地桌面环境变量管理器。应用不需要账号、网络、后台服务或额外安装 .NET，不执行终端配置脚本。没有自动更新、遥测或远程同步功能。只用本地文件，避免选择网络磁盘、云同步目录或指向它们的链接。
+本地桌面环境变量管理器。应用不需要账号、网络、后台服务或额外安装 .NET，读取配置时不执行终端启动脚本。没有自动更新、遥测或远程同步功能。只用本地文件，避免选择网络磁盘、云同步目录或指向它们的链接。
 
 [下载最新版本](https://github.com/TatsuyaPan/EnvDesk/releases/latest) · [浅色界面](docs/light.png) · [MIT 许可证](LICENSE)
 
@@ -9,7 +9,10 @@
 ## 1.2 新功能
 
 - 点击左上角月亮或太阳切换外观，重启后保留选择。
-- 自动在本机常见目录和 PATH 中检测程序与配置。实心圆代表已找到程序或配置，空心圆仍可预先配置。用左下角「检测」刷新。点击「终端配置」旁的加号添加自定义 Shell 文件，移除快捷项不会删除文件。
+- 默认仅显示本机检测到的工具、系统环境与手动添加的配置。勾选「显示全部终端」可以看到本平台支持的全部目标，重启后保留选择。点击左下角「检测」重新扫描常见安装目录与 PATH。未检测到的程序可以预先配置，启动按钮会禁用。点击「终端配置」旁的加号添加自定义 Shell 文件，移除快捷项不会删除文件。
+- **快捷启动** 可打开当前终端或编辑器，具体行为见下方支持清单。
+- **变量组** 可按名称保存常用组合，按组或多选导入、导出和复制，支持 JSON、INI 和 .env。
+- **本机 MCP** 通过标准输入输出连接，按变量名分别授予读取、写入、检查和请求本机输入的权限。仅在显式传入 `--mcp` 时启用。
 - **编辑 PATH** 可逐行修改、增删、上下排序、保留首项去重。直接路径显示本地检查结果。含变量、跨环境、网络路径和外接卷会跳过检查。对于动态表达式，请先核对实际值再决定是否覆盖。
 - **对比与复制** 并排查看当前配置和目标配置。勾选后点击复制，覆盖目标同名变量，不删除其他项。敏感值保持遮罩。跨系统复制不会自动转换路径。
 - **历史记录** 按目标分别保存 1.2 起的变量修改。选择某次修改，确认后恢复到该次写入之前，撤销之后的更改。回滚本身也有历史记录。若变量已被外部改动，会拒绝覆盖。
@@ -20,6 +23,18 @@
 - Windows 10/11 选 win-x64 或 win-arm64。解压至本地目录，运行 EnvDesk.exe。程序未做商业代码签名。请确认来源和校验值。
 - 打开后从左侧选择 Shell。可直接管理终端应用的独立配置，也可管理其中运行的 Shell。应用不会探测其他运行中进程的环境。
 - 要查看某个已有会话实际导出的变量，请在该终端直接启动程序。macOS 示例为 `/Applications/EnvDesk.app/Contents/MacOS/EnvDesk zsh`，Windows 示例为 `.\EnvDesk.exe PowerShell`。也可以传入 bash、fish、pwsh、WindowsPowerShell、cmd 或 GitBash。传入的名称仅决定启动时选中的页面。
+
+## 支持清单与快捷启动
+
+| 系统 | 支持的终端、Shell 和环境 | 「打开」按钮 |
+| --- | --- | --- |
+| macOS | Zsh、Bash、Fish、PowerShell 7、Nushell | 在 macOS 系统终端启动对应 Shell |
+| macOS | iTerm2、launchctl 当前登录会话 | 打开 iTerm2 或系统终端。在 iTerm2 中选择 EnvDesk 动态配置 |
+| Windows | CMD 用户环境、系统环境、Windows PowerShell 5.1、PowerShell 7、Git Bash、Nushell、MSYS2、Cygwin | 启动对应程序，系统环境页打开普通 CMD，不自动提权 |
+| Windows | Windows Terminal、WSL | 打开选中的配置或发行版 |
+| macOS 和 Windows | VS Code、Cursor | 打开编辑器，再从终端菜单新建集成终端 |
+
+快捷启动使用终端程序自身的加载规则。应用不会把变量值或自定义配置文件拼成命令。首次启动 macOS Shell 时，EnvDesk 在本地创建仅本人可执行的 .command 启动文件。终端自身的启动脚本及编辑器插件可能联网，请按需检查其配置。
 
 ## 查看与编辑
 
@@ -92,7 +107,7 @@ LOG_LEVEL="debug"
 
 ## AI 接入与 MCP 权限
 
-使用包含本功能的构建。每个客户端通过 [MCP stdio](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) 直接启动本地可执行文件，无需打开主窗口或监听端口。请在可信的个人配置里授权，**参数只写变量名，不写密钥**。下面示例允许读取和修改 `LOG_LEVEL`，允许检查 `MY_API_KEY` 并请求你在本机输入密钥。只需只读访问时去掉 `--write` 和 `--prompt` 及其后面的名称。
+每个客户端通过 [MCP stdio](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) 直接启动本地可执行文件，无需打开主窗口或监听端口。请在可信的个人配置里授权，**参数只写变量名，不写密钥**。下面示例允许读取和修改 `LOG_LEVEL`，允许检查 `MY_API_KEY` 并请求你在本机输入密钥。只需只读访问时去掉 `--write` 和 `--prompt` 及其后面的名称。
 
 [Codex 配置](https://developers.openai.com/codex/mcp/)示例，添加到 `~/.codex/config.toml`。
 

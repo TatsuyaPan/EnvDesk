@@ -57,7 +57,7 @@ public partial class MainWindow
     {
         this.targets = Expand(targets); this.env = env; this.backups = backups; current = targets[0];
         Title = "EnvDesk  ·  环境变量管理"; Width = 1170; Height = 790; MinWidth = 985; MinHeight = 620;
-        InitTheme();
+        InitTheme(); InitVisibility();
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Background = Paint("#F5F7FB");
         Content = root; Place(root, layout); Place(root, toast); Place(root, overlay);
@@ -71,7 +71,7 @@ public partial class MainWindow
         Place(side, sub, 0, 1).Margin = new(25, 0, 17, 7);
         Place(side, new ScrollViewer { Content = nav }, 0, 2).Margin = new(13, 0);
         var help = Btn(H(10, Glyph("help"), Text("使用说明", 14, Dim)), Help, "flat", "help");
-        Place(side, H(27, help, Btn(H(5, Glyph("refresh", Muted, 15), Text("检测", 13, Muted)), Detect, "flat", "detect", "重新检测已安装的终端")), 0, 3).Margin = new(25, 4, 0, 8);
+        Place(side, Stack(2, showAll, H(27, help, Btn(H(5, Glyph("refresh", Muted, 15), Text("检测", 13, Muted)), Detect, "flat", "detect", "重新检测已安装的终端"))), 0, 3).Margin = new(25, 4, 0, 8);
         var local = GridOf("*,Auto");
         Place(local, H(7, Glyph("lock", "#158264", 15), Text("仅本机运行", 13, "#158264", true)));
         Place(local, Text("v1.2", 12, Muted), 1);
@@ -123,11 +123,13 @@ public partial class MainWindow
     readonly TextBlock scopeInfo = Text("", 12, Muted);
     void Load(Target selected)
     {
+        var visible = VisibleTargets;
+        if (!visible.Contains(selected)) selected = visible.FirstOrDefault() ?? targets[0];
         current = selected; filter = 0; search.Text = ""; revealed.Clear(); db = null; error = null;
         try { db = new(current, env, backups); } catch (Exception e) { error = e.Message; }
         scopeInfo.Text = ScopeText(current);
         nav.Children.Clear(); heading.Children.Clear();
-        foreach (var option in targets.DistinctBy(x => x.Shell))
+        foreach (var option in visible.DistinctBy(x => x.Shell))
         {
             bool active = option.Shell == current.Shell;
             var (symbol, color) = option.Shell switch
@@ -156,17 +158,17 @@ public partial class MainWindow
             Place(navLine, badge); Place(navLine, name, 1).Margin = new(10, 0, 0, 0);
             bool found = targets.Any(t => t.Shell == option.Shell && t.Detected);
             Place(navLine, Text(found ? "●" : "○", 10, found ? "#158264" : Muted), 2);
-            var button = Btn(navLine, () => Load(option), "flat", "shell_" + option.Shell, found ? "已检测到程序或配置文件" : "未检测到，可预先配置");
+            var button = Btn(navLine, () => Load(option), "flat", "shell_" + option.Shell, found ? "已检测到或手动添加" : "未检测到，可预先配置");
             button.HorizontalAlignment = HorizontalAlignment.Stretch; button.HorizontalContentAlignment = HorizontalAlignment.Left;
             button.Height = 43; button.Padding = new(12, 0);
             if (active) button.Background = Paint("#EAF0FF");
             nav.Children.Add(button);
         }
-        if (OperatingSystem.IsWindows() && !targets.Any(t => t.Shell == Shell.Wsl))
+        if (OperatingSystem.IsWindows() && (showAll.IsChecked == true || Catalog.HasWsl()) && !targets.Any(t => t.Shell == Shell.Wsl))
             nav.Children.Add(ActionButton("检测 WSL 发行版", ScanWsl, "search", false, "wsl"));
         var title = Text(Label(current.Shell) + " 环境变量", 23, Ink, true); title.Name = "title";
         var path = Text(current.Section.Length > 0 ? current.Section : current.Shell == Shell.WindowsTerminal ? "默认配置" : Location.Length > 34 ? "…/" + System.IO.Path.GetFileName(Location) : Location, 13, Muted); path.MaxWidth = 235;
-        var opts = targets.Where(x => x.Shell == current.Shell).ToArray();
+        var opts = visible.Where(x => x.Shell == current.Shell).ToArray();
         var pathLine = H(6, Glyph("file", Muted, 15), path);
         if (opts.Length > 1 || current.Custom || current.Script || current.Shell == Shell.WindowsTerminal) pathLine.Children.Add(Glyph("down", Muted, 15));
         var fileButton = Btn(pathLine, () =>
@@ -174,7 +176,9 @@ public partial class MainWindow
             if (opts.Length > 1 || current.Custom || current.Script || current.Shell == Shell.WindowsTerminal) ChooseProfile(opts); else Help();
         }, "flat", "profile", current.Path); fileButton.Height = 23;
         var refresh = Small("refresh", "重新读取配置文件", () => Load(current), "refresh"); refresh.Height = 24;
-        Place(heading, Stack(6, title, H(6, fileButton, refresh)));
+        var titleRow = GridOf("Auto,Auto");
+        Place(titleRow, title); Place(titleRow, OpenTerminal(), 1).Margin = new(12, 0, 0, 0);
+        Place(heading, Stack(6, titleRow, H(6, fileButton, refresh)));
         var buttons = H(10, ActionButton("导入", () => _ = ImportFile(), "import", false, "import"), ActionButton("导出", Export, "export", false, "export"),
             ActionButton("新增变量", () => Edit(null), "add", true, "add"));
         buttons.IsEnabled = db != null;

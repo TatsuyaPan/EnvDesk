@@ -11,6 +11,20 @@ static class V12
         var root = Directory.CreateDirectory(Path.Combine(tmp, "v12")).FullName;
         Workspace Open(Target t) => new(t, new(), tmp);
         string FileAt(string name) => Path.Combine(root, name);
+        check("launcher uses explicit executable, not a configuration string", () =>
+        {
+            var plan = TerminalLaunch.Prepare(new Target(Shell.Zsh, "/tmp/do not execute;echo BAD"), tmp);
+            Assert(plan.FileName == "/usr/bin/open" && plan.ArgumentList.Contains("/System/Applications/Utilities/Terminal.app"));
+            var script = plan.ArgumentList.Last(); Assert(File.ReadAllText(script).Contains("/bin/zsh") && !File.ReadAllText(script).Contains("BAD"));
+            if (!OperatingSystem.IsWindows()) Assert(File.GetUnixFileMode(script) == (UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute));
+            Reject(() => TerminalLaunch.Prepare(new(Shell.Cursor, "", false), tmp));
+        });
+        check("Windows launcher keeps profile names as single arguments", () =>
+        {
+            var wt = TerminalLaunch.WindowsArguments(new Target(Shell.WindowsTerminal, "settings.json", true, "Power Shell 7"));
+            Assert(wt.SequenceEqual(new[] { "-p", "Power Shell 7" }));
+            Assert(TerminalLaunch.WindowsArguments(Catalog.WslTargets("Ubuntu", "/home/dev")[0]).SequenceEqual(new[] { "--distribution", "Ubuntu" }));
+        });
         check("dotenv quotes, comments, empty and literal references", () =>
         {
             var m = Exchange.Read("export FOO='a # b'\nX=C:\\dir\\sub # comment\nY=x#y\nZ=\nPRICE=$HOME\n", "env", false);

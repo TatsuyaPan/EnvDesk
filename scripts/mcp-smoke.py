@@ -14,7 +14,8 @@ with tempfile.TemporaryDirectory() as home:
     profile = Path(home, ".zshrc")
     original = "export DEMO=public\n"
     profile.write_text(original)
-    command = [sys.argv[1], "--mcp", "--target", "zsh", "--read", "DEMO",
+    command = ["/usr/bin/sandbox-exec", "-p", "(version 1)(allow default)(deny network*)",
+               sys.argv[1], "--mcp", "--target", "zsh", "--read", "DEMO",
                "--prompt", "DEMO_TOKEN"]
     process = subprocess.Popen(command, env=env, stdin=subprocess.PIPE,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)

@@ -104,7 +104,7 @@ public partial class MainWindow
     }
     void Help()
     {
-        var info = Stack(11, Text("当前写入位置", 14, Ink, true), Note(current.Path), Note(ScopeHint(current)), Note("实心圆表示检测到程序或配置，空心圆表示可预先配置。点击左上角月亮或太阳切换外观。"),
+        var info = Stack(11, Text("当前写入位置", 14, Ink, true), Note(current.Path), Note(ScopeHint(current)), Supported(),
             Text("变量从哪里来", 14, Ink, true),
             Note("「继承」是启动 EnvDesk 时的环境快照，切换终端时共享。从目标终端直接运行应用可带入该会话的变量。"),
             Note("配置文件采用静态读取。表达式显示原文，条件、引用及其他脚本不会执行。打开新终端后由 Shell 实际加载。"),

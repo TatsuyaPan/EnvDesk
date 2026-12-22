@@ -81,7 +81,20 @@ static class Ui
             using var b = new RenderTargetBitmap(new PixelSize((int)w.Bounds.Width, (int)w.Bounds.Height));
             b.Render(w); b.Save(Path.Combine("build", name + ".png"));
         }
+        if (w.GetVisualDescendants().Any(c => c is Button b && b.Name == "shell_Nushell")) throw new Exception("undetected terminal visible");
+        if (!OperatingSystem.IsWindows() && !Get<Button>("launch").IsEnabled) throw new Exception("Zsh cannot be opened");
         Save("desktop");
+        Get<CheckBox>("showAll").IsChecked = true;
+        Click("shell_Nushell");
+        if (Get<Button>("launch").IsEnabled) throw new Exception("undetected launch enabled");
+        var second = new MainWindow(targets, env, tmp); second.Show();
+        if (!second.GetVisualDescendants().OfType<CheckBox>().Any(c => c.Name == "showAll" && c.IsChecked == true)) throw new Exception("visibility did not persist");
+        second.Close();
+        Get<CheckBox>("showAll").IsChecked = false;
+        if (Get<TextBlock>("title").Text!.Contains("Nushell")) throw new Exception("hidden selection did not reset");
+        Click("help");
+        if (!Get<TextBlock>("supportList").Text!.Contains("Windows Terminal")) throw new Exception("no supported list");
+        Click("closeDialog");
         Click("theme"); Save("dark"); if (w.ActualThemeVariant != Avalonia.Styling.ThemeVariant.Dark) throw new Exception("theme");
         Click("path"); Save("path"); Click("closeDialog"); Click("compare"); Save("compare"); Click("closeDialog");
         Click("history"); Save("history"); Click("closeDialog");

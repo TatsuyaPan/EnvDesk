@@ -27,6 +27,16 @@ public static class Catalog
         return new[] { ".bashrc", ".zshrc", ".profile" }.Select(name => new Target(Shell.Wsl, path + "\\" + name, true, distro + " · " + name)).ToArray();
     }
     [SupportedOSPlatform("windows")]
+    public static bool HasWsl()
+    {
+        try
+        {
+            using var root = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Lxss");
+            return root != null && root.SubKeyCount > 0;
+        }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+    [SupportedOSPlatform("windows")]
     public static Target[] WslProfiles()
     {
         var list = new List<Target>();
@@ -72,44 +82,40 @@ public static class Catalog
         string config = EnvOr("XDG_CONFIG_HOME", Path.Combine(home, ".config"));
         string zd = EnvOr("ZDOTDIR", home);
         string docs = win ? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) : config;
-        bool Installed(string exe) => (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
-            .Concat(win ? [] : new[] { "/usr/bin", "/bin", "/opt/homebrew/bin", "/usr/local/bin" })
-            .Any(dir => Path.IsPathFullyQualified(dir) && LocalFile.Local(dir) && File.Exists(Path.Combine(dir, exe + (win ? ".exe" : ""))));
-        bool App(string name) => Directory.Exists("/Applications/" + name + ".app") || Directory.Exists(Path.Combine(home, "Applications", name + ".app"));
         var targets = new List<Target>();
-        void Add(Shell shell, bool found, string dir, params string[] files)
+        void Add(Shell shell, string dir, params string[] files)
         {
             if (!LocalFile.Local(dir)) return;
-            foreach (var file in files) targets.Add(new(shell, Path.Combine(dir, file), found));
+            foreach (var file in files) targets.Add(new(shell, Path.Combine(dir, file), TerminalLaunch.Resolve(shell) != null));
         }
         var login = new[] { ".bash_profile", ".bash_login", ".profile" }.FirstOrDefault(f => File.Exists(Path.Combine(home, f))) ?? ".bash_profile";
         if (win)
         {
             targets.Add(new(Shell.Cmd, @"HKEY_CURRENT_USER\Environment"));
             targets.Add(new(Shell.Machine, @"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Session Manager\Environment"));
-            Add(Shell.WindowsPowerShell, Installed("powershell"), Path.Combine(docs, "WindowsPowerShell"), "profile.ps1", "Microsoft.PowerShell_profile.ps1");
-            Add(Shell.GitBash, File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Git", "git-bash.exe")) || Installed("git"), home, ".bashrc", login);
+            Add(Shell.WindowsPowerShell, Path.Combine(docs, "WindowsPowerShell"), "profile.ps1", "Microsoft.PowerShell_profile.ps1");
+            Add(Shell.GitBash, home, ".bashrc", login);
             foreach (var (shell, folder) in new[] { (Shell.Msys2, "msys64"), (Shell.Cygwin, "cygwin64") })
             {
                 var root = Path.Combine(Path.GetPathRoot(home)!, folder);
-                Add(shell, Directory.Exists(root), Path.Combine(root, "home", Environment.UserName), ".bashrc", ".bash_profile");
+                Add(shell, Path.Combine(root, "home", Environment.UserName), ".bashrc", ".bash_profile");
             }
-            Add(Shell.WindowsTerminal, Installed("wt"), local, @"Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json");
+            Add(Shell.WindowsTerminal, local, @"Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json");
             foreach (var f in new[] { @"Packages\Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe\LocalState\settings.json", @"Microsoft\Windows Terminal\settings.json" })
-                if (File.Exists(Path.Combine(local, f))) Add(Shell.WindowsTerminal, true, local, f);
+                if (File.Exists(Path.Combine(local, f))) Add(Shell.WindowsTerminal, local, f);
         }
         else
         {
-            Add(Shell.Zsh, Installed("zsh"), zd, ".zshrc", ".zprofile", ".zshenv");
-            Add(Shell.Bash, Installed("bash"), home, login, ".bashrc");
-            Add(Shell.Fish, Installed("fish"), Path.Combine(config, "fish"), "config.fish");
+            Add(Shell.Zsh, zd, ".zshrc", ".zprofile", ".zshenv");
+            Add(Shell.Bash, home, login, ".bashrc");
+            Add(Shell.Fish, Path.Combine(config, "fish"), "config.fish");
         }
-        Add(Shell.PowerShell, Installed("pwsh"), Path.Combine(docs, win ? "PowerShell" : "powershell"), "profile.ps1", "Microsoft.PowerShell_profile.ps1");
-        Add(Shell.Nushell, Installed("nu"), Path.Combine(!win && Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") != null ? config : support, "nushell"), "config.nu", "env.nu");
-        if (!win) Add(Shell.ITerm, App("iTerm"), support, "iTerm2/DynamicProfiles/EnvDesk.json");
-        foreach (var (shell, name, exe) in new[] { (Shell.VsCode, "Code", "code"), (Shell.Cursor, "Cursor", "cursor") })
-            Add(shell, Installed(exe) || (win ? Directory.Exists(Path.Combine(support, name)) : App(name == "Code" ? "Visual Studio Code" : name)), Path.Combine(support, name, "User"), "settings.json");
+        Add(Shell.PowerShell, Path.Combine(docs, win ? "PowerShell" : "powershell"), "profile.ps1", "Microsoft.PowerShell_profile.ps1");
+        Add(Shell.Nushell, Path.Combine(!win && Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") != null ? config : support, "nushell"), "config.nu", "env.nu");
+        if (!win) Add(Shell.ITerm, support, "iTerm2/DynamicProfiles/EnvDesk.json");
+        foreach (var (shell, name) in new[] { (Shell.VsCode, "Code"), (Shell.Cursor, "Cursor") })
+            Add(shell, Path.Combine(support, name, "User"), "settings.json");
         if (!win) targets.Add(new(Shell.Launchctl, "launchctl · GUI 登录会话"));
-        return targets.Select(t => t with { Detected = t.Detected || (!t.Native && File.Exists(t.Path)) }).ToArray();
+        return targets.ToArray();
     }
 }

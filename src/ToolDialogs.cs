@@ -15,7 +15,7 @@ public partial class MainWindow
         Shell.Wsl => "WSL · Linux 用户",
         Shell.WindowsTerminal => "Windows Terminal 配置",
         Shell.VsCode or Shell.Cursor => "集成终端 · 用户设置",
-        _ => t.Custom ? "自定义文件" : t.Detected ? "已检测到程序或配置" : "未检测到 · 可预先配置"
+        _ => t.Custom ? "自定义文件" : t.Detected ? "已检测到" : "未检测到 · 可预先配置"
     };
     static string ScopeHint(Target t) => t.Shell switch
     {
@@ -79,7 +79,7 @@ public partial class MainWindow
     void Compare()
     {
         if (!Ready()) return;
-        var options = targets.Where(t => t != current).ToArray();
+        var options = VisibleTargets.Where(t => t != current).ToArray();
         if (options.Length == 0) { Alert("请先添加另一个配置。"); return; }
         var picker = new ComboBox { ItemsSource = options.Select(TargetTitle).ToArray(), HorizontalAlignment = HorizontalAlignment.Stretch, Name = "destination" };
         var list = Stack(5);
@@ -188,7 +188,7 @@ public partial class MainWindow
     }
     void Custom()
     {
-        var kinds = targets.Where(t => t.Script).Select(t => t.Shell).Distinct().ToList();
+        var kinds = VisibleTargets.Where(t => t.Script).Select(t => t.Shell).Distinct().ToList();
         if (kinds.Count == 0) { Alert("没有可用的 Shell。"); return; }
         var picker = new ComboBox { ItemsSource = kinds.Select(Label).ToList(), SelectedIndex = Math.Max(0, kinds.IndexOf(current.Shell)), HorizontalAlignment = HorizontalAlignment.Stretch };
         var path = new TextBox { Watermark = "本地配置文件的绝对路径", Name = "customPath" };

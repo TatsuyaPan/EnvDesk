@@ -20,6 +20,7 @@ for rid in osx-arm64 osx-x64 win-x64 win-arm64; do
     file "$stage/EnvDesk.exe"
   fi
   cp README.md "$stage/README.md"
+  cp LICENSE "$stage/LICENSE"
   ditto -c -k --norsrc "$stage" "dist/EnvDesk-1.0.0-$rid.zip"
   unzip -tq "dist/EnvDesk-1.0.0-$rid.zip"
   echo "$stage" > "build/$rid.path"

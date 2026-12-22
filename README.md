@@ -59,3 +59,7 @@ LOG_LEVEL="debug"
 ## 从源码构建
 
 在 macOS 使用 .NET 10 SDK。首次还原依赖需要 NuGet 或已有离线缓存，发布好的应用无需这些工具。运行 `dotnet restore tests` 和 `bash scripts/test.sh`，集成测试需要系统 Bash、Zsh，以及 PATH 上的 pwsh 和 fish-test（指向 Fish 的可执行链接）。用 `bash scripts/publish.sh` 生成四个自包含压缩包和校验值，用 `bash scripts/smoke.sh` 在 Apple 芯片 Mac 上断网启动测试两个 macOS 包，Intel 包需要 Rosetta。
+
+## 开源许可
+
+EnvDesk 源码采用 [MIT 许可证](LICENSE)。第三方组件遵循各自的许可证。

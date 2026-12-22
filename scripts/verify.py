@@ -6,6 +6,7 @@ for name, arch in [('win-x64',0x8664), ('win-arm64',0xaa64), ('osx-x64',0x010000
     with ZipFile(Path('dist') / f'EnvDesk-1.0.0-{name}.zip') as z:
         assert z.testzip() is None
         assert z.read('README.md') == Path('README.md').read_bytes()
+        assert z.read('LICENSE') == Path('LICENSE').read_bytes()
         if name.startswith('win'):
             exe = z.read('EnvDesk.exe')
             assert exe[:2]==b'MZ'

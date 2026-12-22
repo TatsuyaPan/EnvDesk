@@ -1,0 +1,53 @@
+<Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="EnvDesk.App" RequestedThemeVariant="Light">
+  <Application.Styles>
+    <FluentTheme/>
+    <Style Selector="Button">
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="BorderBrush" Value="#DCE2EC"/>
+      <Setter Property="Background" Value="White"/>
+      <Setter Property="Foreground" Value="#37465C"/>
+      <Setter Property="Padding" Value="14,0"/>
+      <Setter Property="Height" Value="38"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.flat">
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Padding" Value="0"/>
+    </Style>
+    <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#E9F0FF"/>
+      <Setter Property="BorderBrush" Value="#CAD7F7"/>
+    </Style>
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="#325FE8"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#244FCF"/>
+      <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="Button.danger">
+      <Setter Property="Background" Value="#CA3A4B"/>
+    </Style>
+    <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#B7283E"/>
+    </Style>
+    <Style Selector="TextBox">
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="MinHeight" Value="38"/>
+      <Setter Property="BorderBrush" Value="#DCE2EC"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Padding" Value="11,6"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="SelectionBrush" Value="#4072E8"/>
+    </Style>
+    <Style Selector="Border.item:pointerover">
+      <Setter Property="Background" Value="#F7FAFF"/>
+    </Style>
+  </Application.Styles>
+</Application>
